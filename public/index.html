@@ -3,13 +3,15 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>GoalLedger</title>
+    <title>GoalLedger — Simple, Transparent Goal Management</title>
     <!-- Tailwind CSS Engine -->
     <script src="https://cdn.tailwindcss.com"></script>
-    <!-- Custom Fonts -->
+    <!-- Custom Fonts: Plus Jakarta Sans for premium legibility, JetBrains for tabular figures -->
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
     <!-- Lucide Icon Registry -->
     <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- Dynamic Chart.js Script CDN -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <script>
         tailwind.config = {
             theme: {
@@ -23,14 +25,11 @@
                             50: '#fffbeb',
                             100: '#fef3c7',
                             200: '#fde68a',
-                            500: '#f59e0b', // Warm Amber
-                            600: '#d97706', // Ochre Yellow Accent
+                            500: '#f59e0b',
+                            600: '#d97706',
                             700: '#b45309',
                             800: '#92400e',
                             900: '#78350f',
-                        },
-                        stone: {
-                            850: '#1e1e1c',
                         }
                     }
                 }
@@ -39,264 +38,544 @@
     </script>
     <style>
         body {
-            background-color: #faf9f5; /* Warm linen/sand paper texture look */
+            background-color: #faf9f5;
         }
-        /* Minimalist functional scrollbars */
+        input, select, textarea {
+            transition: all 0.2s ease-in-out;
+        }
+        input:focus, select:focus, textarea:focus {
+            transform: translateY(-1px);
+            box-shadow: 0 4px 12px rgba(217, 119, 6, 0.08);
+        }
         ::-webkit-scrollbar {
-            width: 5px;
-            height: 5px;
+            width: 6px;
+            height: 6px;
         }
         ::-webkit-scrollbar-track {
             background: #faf9f5;
         }
         ::-webkit-scrollbar-thumb {
             background: #e4e2dd;
-            border-radius: 4px;
+            border-radius: 6px;
         }
         ::-webkit-scrollbar-thumb:hover {
             background: #d1cfc9;
         }
+        html {
+            scroll-behavior: smooth;
+        }
     </style>
 </head>
-<body class="text-stone-800 min-h-screen flex flex-col selection:bg-brand-100 selection:text-brand-900 antialiased font-sans">
+<body class="text-stone-850 min-h-screen flex flex-col selection:bg-brand-100 selection:text-brand-900 antialiased font-sans">
 
-    <!-- Custom Alerts Toast -->
-    <div id="alertBox" class="fixed bottom-6 right-6 z-50 flex items-center space-x-3 bg-white text-stone-850 px-5 py-4 rounded-xl shadow-lg border border-stone-200/80 border-l-4 border-l-brand-600 max-w-sm hidden">
-        <div id="alertIconContainer" class="p-1 rounded bg-stone-100 text-stone-600"></div>
+    <!-- -->
+    <div id="alertBox" class="fixed bottom-6 right-6 z-50 flex items-center space-x-4 bg-white text-stone-900 px-6 py-5 rounded-2xl shadow-xl border border-stone-200 border-l-4 border-l-brand-600 max-w-md hidden transition-all duration-300">
+        <div id="alertIconContainer" class="p-2 rounded-xl bg-stone-100 text-stone-600"></div>
         <div>
-            <p id="alertTitle" class="text-xs font-bold tracking-tight text-stone-900">Alert</p>
-            <p id="alertMsg" class="text-[11px] text-stone-500 mt-0.5 leading-relaxed"></p>
+            <p id="alertTitle" class="text-xs font-bold uppercase tracking-wider text-brand-700">System Notification</p>
+            <p id="alertMsg" class="text-sm font-semibold text-stone-800 mt-1 leading-relaxed"></p>
         </div>
     </div>
 
-    <!-- Confirmation Dialog Modal -->
-    <div id="confirmModal" class="fixed inset-0 bg-stone-900/40 backdrop-blur-xs flex items-center justify-center z-50 p-4 hidden">
-        <div class="bg-white border border-stone-200 rounded-xl shadow-xl p-6 max-w-md w-full space-y-4">
-            <h3 id="confirmTitle" class="text-xs font-bold uppercase tracking-wider text-stone-500">Confirm Action</h3>
-            <p id="confirmMessage" class="text-xs text-stone-600 leading-relaxed"></p>
-            <div class="flex justify-end space-x-2.5 pt-2">
-                <button id="btnConfirmCancel" class="bg-stone-100 hover:bg-stone-200 text-stone-700 text-[11px] font-semibold px-4 py-2 rounded transition">Cancel</button>
-                <button id="btnConfirmOk" class="bg-brand-600 hover:bg-brand-700 text-white text-[11px] font-semibold px-4 py-2 rounded transition">Confirm Action</button>
+    <div id="confirmModal" class="fixed inset-0 bg-stone-950/40 backdrop-blur-xs flex items-center justify-center z-50 p-4 hidden">
+        <div class="bg-white border border-stone-200 rounded-2xl shadow-2xl p-6 sm:p-8 max-w-lg w-full space-y-5 transform transition-all">
+            <div class="flex items-center space-x-3 text-brand-600">
+                <i data-lucide="help-circle" class="w-6 h-6"></i>
+                <h3 id="confirmTitle" class="text-sm font-bold uppercase tracking-widest text-stone-500">Are you sure?</h3>
+            </div>
+            <p id="confirmMessage" class="text-sm text-stone-600 leading-relaxed font-medium"></p>
+            <div class="flex justify-end space-x-3 pt-3">
+                <button id="btnConfirmCancel" class="bg-stone-100 hover:bg-stone-200 text-stone-700 text-xs font-bold px-5 py-3 rounded-xl transition">Cancel</button>
+                <button id="btnConfirmOk" class="bg-brand-600 hover:bg-brand-700 text-white text-xs font-bold px-5 py-3 rounded-xl transition shadow-sm">Confirm & Continue</button>
             </div>
         </div>
     </div>
 
-    <!-- Login Portal Page Wrapper -->
-    <div id="loginScreen" class="flex-grow flex items-center justify-center p-4">
-        <div class="bg-white border border-stone-200 shadow-xl rounded-2xl p-8 w-full max-w-md space-y-6 relative overflow-hidden">
-            <!-- Warm yellow top strip -->
-            <div class="absolute top-0 left-0 right-0 h-1.5 bg-brand-600"></div>
-            
-            <div class="text-center">
-                <!-- Customized Premium Typographic Logo -->
-                <div class="inline-flex items-center space-x-2.5 mb-3">
-                    <div class="w-9 h-9 bg-brand-600 rounded-lg flex items-center justify-center font-extrabold text-white shadow-sm border border-brand-700/20 text-sm tracking-tighter">
-                        G
-                    </div>
-                    <div class="text-left">
-                        <span class="block font-extrabold tracking-tight text-stone-900 text-sm">Goal<span class="text-brand-600">Ledger</span></span>
-                        <span class="block text-[9px] text-stone-400 font-mono tracking-widest leading-none uppercase">Performance portal</span>
-                    </div>
+    <!-- SCREEN 1: LANDING & MARKETING PAGE -->
+    <div id="landingScreen" class="flex flex-col min-h-screen">
+        <nav class="border-b border-stone-200 bg-white/80 backdrop-blur-xs sticky top-0 z-50 px-6 py-4 flex items-center justify-between">
+            <div class="inline-flex items-center space-x-3 cursor-pointer" onclick="navigateToLanding()">
+                <div class="w-10 h-10 bg-brand-600 rounded-xl flex items-center justify-center font-extrabold text-white shadow-md text-sm tracking-tighter">
+                    G
                 </div>
-                <h2 class="text-base font-bold tracking-tight text-stone-800 uppercase mt-2">Secure Authentication</h2>
-                <p class="text-[11px] text-stone-400">Internal performance tracking and cycle alignment portal</p>
+                <div class="text-left">
+                    <span class="block font-extrabold tracking-tight text-stone-950 text-sm leading-none">Goal<span class="text-brand-600">Ledger</span></span>
+                    <span class="block text-[9px] text-stone-400 font-mono tracking-widest mt-1 uppercase leading-none">Performance Directory</span>
+                </div>
             </div>
+            <div class="hidden md:flex items-center space-x-8 text-xs font-bold text-stone-600 tracking-wide uppercase">
+                <a href="#featuresSection" class="hover:text-brand-600 transition">Features</a>
+                <a href="#workflowSection" class="hover:text-brand-600 transition">Workflows</a>
+                <a href="#complianceSection" class="hover:text-brand-600 transition">Governance</a>
+            </div>
+            <button onclick="navigateToLogin()" class="bg-brand-600 hover:bg-brand-700 text-white text-xs font-bold px-5 py-3 rounded-xl transition shadow-sm uppercase tracking-wider">
+                Access Workspace
+            </button>
+        </nav>
 
-            <!-- Credentials switch helpers (Indian Names) -->
-            <div class="bg-stone-50 border border-stone-200/80 rounded-xl p-4 text-[11px] text-stone-600 space-y-1.5">
-                <p class="font-bold text-stone-900 flex items-center gap-1.5">
-                    <i data-lucide="key" class="w-3.5 h-3.5 text-brand-600"></i>
-                    <span>Authorized User Directory (Password: password123):</span>
+        <!-- -->
+        <section class="max-w-7xl mx-auto px-6 py-12 md:py-24 grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
+            <div class="lg:col-span-6 space-y-6">
+                <span class="bg-brand-100 text-brand-900 border border-brand-200 px-3 py-1.5 rounded-full text-xs font-bold font-mono tracking-wider uppercase">
+                    🔒 SOC2 COMPLIANT GOVERNANCE
+                </span>
+                <h1 class="text-3xl sm:text-5xl font-extrabold text-stone-950 tracking-tight leading-tight">
+                    The in-house <span class="text-brand-600">Goal Ledger</span> for high-performing teams.
+                </h1>
+                <p class="text-sm sm:text-base text-stone-600 leading-relaxed max-w-lg">
+                    Ditch scattered spreadsheets. GoalLedger introduces real-time weightage enforcement, automated math-based check-ins, and a visual change history diff. Built for rigorous compliance and human clarity.
                 </p>
-                <div class="space-y-1 text-stone-500 font-medium">
-                    <p>• <span class="text-stone-800 font-mono font-bold">priya.sharma@atomquest.co</span> (Employee, reports to Rajesh)</p>
-                    <p>• <span class="text-stone-800 font-mono font-bold">aarav.patel@atomquest.co</span> (Employee, reports to Rajesh)</p>
-                    <p>• <span class="text-stone-800 font-mono font-bold">rajesh.iyer@atomquest.co</span> (L1 Manager, reports to Sunita)</p>
-                    <p>• <span class="text-stone-800 font-mono font-bold">sunita.deshmukh@atomquest.co</span> (Admin/HR)</p>
+                <div class="flex flex-col sm:flex-row gap-3 pt-2">
+                    <button onclick="navigateToLogin()" class="bg-stone-900 hover:bg-stone-800 text-white font-bold text-xs px-6 py-4 rounded-xl shadow-md uppercase tracking-wider text-center">
+                        Open Performance Console
+                    </button>
+                    <a href="#featuresSection" class="bg-white border border-stone-200 hover:bg-stone-50 text-stone-700 font-bold text-xs px-6 py-4 rounded-xl transition text-center uppercase tracking-wider">
+                        Explore Platform Features
+                    </a>
                 </div>
             </div>
+            <div class="lg:col-span-6">
+                <div class="bg-white border border-stone-200 rounded-2xl shadow-2xl p-6 space-y-5 relative overflow-hidden">
+                    <div class="absolute top-0 left-0 right-0 h-1.5 bg-brand-600"></div>
+                    <div class="flex items-center justify-between border-b border-stone-100 pb-3">
+                        <div class="flex items-center space-x-2">
+                            <span class="w-3 h-3 bg-stone-200 rounded-full"></span>
+                            <span class="w-3 h-3 bg-stone-200 rounded-full"></span>
+                            <span class="w-3 h-3 bg-stone-200 rounded-full"></span>
+                        </div>
+                        <span class="text-[10px] text-stone-400 font-mono">goalledger.internal/priya-sharma</span>
+                    </div>
+                    <div class="space-y-3">
+                        <div class="bg-stone-50 p-4 rounded-xl border border-stone-100 flex justify-between items-center text-xs">
+                            <div>
+                                <p class="font-bold text-stone-800">Optimize Database API Response Times</p>
+                                <p class="text-[9px] text-stone-400 font-mono mt-0.5">UoM: Numeric (Max) | Target: 150ms</p>
+                            </div>
+                            <span class="bg-emerald-100 text-emerald-800 px-2.5 py-1 rounded-full font-bold font-mono text-[10px]">100% Score</span>
+                        </div>
+                        <div class="bg-stone-50 p-4 rounded-xl border border-stone-100 flex justify-between items-center text-xs">
+                            <div>
+                                <p class="font-bold text-stone-800">SOC2 Checklist Audit Conformity</p>
+                                <p class="text-[9px] text-stone-400 font-mono mt-0.5">UoM: Percent (Min) | Target: 100%</p>
+                            </div>
+                            <span class="bg-brand-100 text-brand-800 px-2.5 py-1 rounded-full font-bold font-mono text-[10px]">On Track</span>
+                        </div>
+                    </div>
+                    <div class="flex items-center justify-between text-[11px] text-stone-500 pt-2 border-t border-stone-100 font-medium">
+                        <span class="flex items-center gap-1.5"><i data-lucide="shield-check" class="w-4 h-4 text-emerald-600"></i> Active Database Locked</span>
+                        <span class="font-mono text-stone-800 font-bold">Sum Weight: 100%</span>
+                    </div>
+                </div>
+            </div>
+        </section>
 
-            <form id="loginForm" class="space-y-4 text-xs">
-                <div>
-                    <label class="block text-[10px] font-bold text-stone-500 mb-1.5 uppercase tracking-wider">Email Address</label>
-                    <input type="email" id="loginEmail" placeholder="priya.sharma@atomquest.co" class="w-full bg-stone-50/50 border border-stone-200 rounded px-3 py-2.5 text-stone-800 placeholder:text-stone-400 focus:outline-none focus:border-brand-600 focus:ring-1 focus:ring-brand-600" required>
+        <!-- Bento Feature Highlights -->
+        <section id="featuresSection" class="bg-white border-y border-stone-200 py-16 md:py-20">
+            <div class="max-w-7xl mx-auto px-6 space-y-12">
+                <div class="text-center space-y-3 max-w-xl mx-auto">
+                    <h2 class="text-xs font-bold text-brand-700 uppercase tracking-widest">Enterprise Mechanics</h2>
+                    <h3 class="text-2xl sm:text-3xl font-extrabold text-stone-900 tracking-tight">Everything required for precise organizational alignment.</h3>
+                    <p class="text-sm text-stone-500 leading-relaxed">Built directly against the dynamic specifications, with advanced risk indicators, escalations, and audit compliance features.</p>
                 </div>
-                <div>
-                    <label class="block text-[10px] font-bold text-stone-500 mb-1.5 uppercase tracking-wider">Password</label>
-                    <input type="password" id="loginPassword" placeholder="••••••••" class="w-full bg-stone-50/50 border border-stone-200 rounded px-3 py-2.5 text-stone-800 placeholder:text-stone-400 focus:outline-none focus:border-brand-600 focus:ring-1 focus:ring-brand-600" required>
+
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-6 pt-6">
+                    <div class="bg-stone-50 border border-stone-200 rounded-2xl p-6 space-y-4">
+                        <div class="w-10 h-10 bg-brand-100 text-brand-700 rounded-xl flex items-center justify-center">
+                            <i data-lucide="layers" class="w-5 h-5"></i>
+                        </div>
+                        <h4 class="font-bold text-stone-900 text-sm uppercase">Phase 1 Guardrails</h4>
+                        <p class="text-xs text-stone-600 leading-relaxed font-medium">
+                            Enforces strict compliance limits on drafting. Automatically prevents sheet submission if goals exceed 8 items, if individual weight is less than 10%, or if aggregate weightage fails to total exactly 100%.
+                        </p>
+                    </div>
+                    <div class="bg-stone-50 border border-stone-200 rounded-2xl p-6 space-y-4">
+                        <div class="w-10 h-10 bg-brand-100 text-brand-700 rounded-xl flex items-center justify-center">
+                            <i data-lucide="cpu" class="w-5 h-5"></i>
+                        </div>
+                        <h4 class="font-bold text-stone-900 text-sm uppercase">Automated Scoring Engine</h4>
+                        <p class="text-xs text-stone-600 leading-relaxed font-medium">
+                            Auto-calculates progress scores for all 4 metric types. Accurately handles Numeric (Min), Percent (Min), Max-Type (less-is-better), Date-based timelines, and incident zero-based success checkmarks.
+                        </p>
+                    </div>
+                    <div class="bg-stone-50 border border-stone-200 rounded-2xl p-6 space-y-4">
+                        <div class="w-10 h-10 bg-brand-100 text-brand-700 rounded-xl flex items-center justify-center">
+                            <i data-lucide="split" class="w-5 h-5"></i>
+                        </div>
+                        <h4 class="font-bold text-stone-900 text-sm uppercase">Audit Diff Inspector</h4>
+                        <p class="text-xs text-stone-600 leading-relaxed font-medium">
+                            Ensures transparency. Captures all modifications made to goals after the locking period inside an immutable system audit trail. Administrators can review visual, colored side-by-side versions.
+                        </p>
+                    </div>
+                    <div class="bg-stone-50 border border-stone-200 rounded-2xl p-6 space-y-4">
+                        <div class="w-10 h-10 bg-brand-100 text-brand-700 rounded-xl flex items-center justify-center">
+                            <i data-lucide="bell" class="w-5 h-5"></i>
+                        </div>
+                        <h4 class="font-bold text-stone-900 text-sm uppercase">Teams Webhook Cards</h4>
+                        <p class="text-xs text-stone-600 leading-relaxed font-medium">
+                            Fires real-time MS Teams Adaptive Webhook notifications for key cycle actions. Features dynamic deep-linking to load and focus sheets immediately inside the system.
+                        </p>
+                    </div>
+                    <div class="bg-stone-50 border border-stone-200 rounded-2xl p-6 space-y-4">
+                        <div class="w-10 h-10 bg-brand-100 text-brand-700 rounded-xl flex items-center justify-center">
+                            <i data-lucide="clock" class="w-5 h-5"></i>
+                        </div>
+                        <h4 class="font-bold text-stone-900 text-sm uppercase">Rule-Based Escalations</h4>
+                        <p class="text-xs text-stone-600 leading-relaxed font-medium">
+                            Scans compliance delays based on customized day windows (e.g. Employee submission delays or Manager review windows) and triggers auto-escalations directly to the HR dashboard.
+                        </p>
+                    </div>
+                    <div class="bg-stone-50 border border-stone-200 rounded-2xl p-6 space-y-4">
+                        <div class="w-10 h-10 bg-brand-100 text-brand-700 rounded-xl flex items-center justify-center">
+                            <i data-lucide="sparkles" class="w-5 h-5"></i>
+                        </div>
+                        <h4 class="font-bold text-stone-900 text-sm uppercase">S.M.A.R.T Goal Evaluator</h4>
+                        <p class="text-xs text-stone-600 leading-relaxed font-medium">
+                            Features an embedded AI writing assistant. Evaluates drafting clarity against S.M.A.R.T parameters and generates scores out of 100 with optimization recommendations prior to submission.
+                        </p>
+                    </div>
                 </div>
-                <button type="submit" class="w-full bg-brand-600 hover:bg-brand-700 text-white font-bold py-2.5 rounded transition shadow-sm uppercase tracking-wider text-[11px] flex items-center justify-center space-x-1.5">
-                    <span>Access GoalLedger</span>
-                    <i data-lucide="arrow-right" class="w-4 h-4"></i>
+            </div>
+        </section>
+
+        <!-- Step-by-Step Cycle Journey -->
+        <section id="workflowSection" class="py-16 md:py-20 max-w-7xl mx-auto px-6 space-y-12">
+            <div class="text-center space-y-3 max-w-xl mx-auto">
+                <h2 class="text-xs font-bold text-brand-700 uppercase tracking-widest">Workflow Walkthrough</h2>
+                <h3 class="text-2xl sm:text-3xl font-extrabold text-stone-900 tracking-tight">Structured Goal Cycle Lifecycle</h3>
+                <p class="text-sm text-stone-500 leading-relaxed">How GoalLedger drives accountability through clear states across a corporate cycle.</p>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-4 gap-6">
+                <div class="bg-white border border-stone-200 p-6 rounded-2xl space-y-3 shadow-xs relative">
+                    <span class="absolute -top-3 left-6 w-8 h-8 bg-brand-600 text-white rounded-full flex items-center justify-center font-bold font-mono text-xs">01</span>
+                    <h4 class="font-bold text-stone-900 text-sm pt-2 uppercase">1. Draft & Align</h4>
+                    <p class="text-xs text-stone-500 leading-relaxed font-medium">
+                        Employees log focused target metrics. The system provides real-time validation checks and S.M.A.R.T audits.
+                    </p>
+                </div>
+                <div class="bg-white border border-stone-200 p-6 rounded-2xl space-y-3 shadow-xs relative">
+                    <span class="absolute -top-3 left-6 w-8 h-8 bg-brand-600 text-white rounded-full flex items-center justify-center font-bold font-mono text-xs">02</span>
+                    <h4 class="font-bold text-stone-900 text-sm pt-2 uppercase">2. Review & Lock</h4>
+                    <p class="text-xs text-stone-500 leading-relaxed font-medium">
+                        L1 Managers evaluate submissions, make inline modifications as needed, and sign off, locking sheets dynamically.
+                    </p>
+                </div>
+                <div class="bg-white border border-stone-200 p-6 rounded-2xl space-y-3 shadow-xs relative">
+                    <span class="absolute -top-3 left-6 w-8 h-8 bg-brand-600 text-white rounded-full flex items-center justify-center font-bold font-mono text-xs">03</span>
+                    <h4 class="font-bold text-stone-900 text-sm pt-2 uppercase">3. Log actuals</h4>
+                    <p class="text-xs text-stone-500 leading-relaxed font-medium">
+                        During check-in windows (Q1-Q4), employees input actual progress values. The math engine calculates progress scores.
+                    </p>
+                </div>
+                <div class="bg-white border border-stone-200 p-6 rounded-2xl space-y-3 shadow-xs relative">
+                    <span class="absolute -top-3 left-6 w-8 h-8 bg-brand-600 text-white rounded-full flex items-center justify-center font-bold font-mono text-xs">04</span>
+                    <h4 class="font-bold text-stone-900 text-sm pt-2 uppercase">4. Audit & Govern</h4>
+                    <p class="text-xs text-stone-500 leading-relaxed font-medium">
+                        HR oversees compliance metrics, processes exceptions with locks, and downloads formatted audit spreadsheets.
+                    </p>
+                </div>
+            </div>
+            
+            <div class="flex justify-center pt-6">
+                <button onclick="navigateToLogin()" class="bg-brand-600 hover:bg-brand-700 text-white font-bold text-xs px-8 py-4 rounded-xl shadow-md uppercase tracking-wider">
+                    Enter GoalLedger Workspace
                 </button>
-            </form>
-        </div>
+            </div>
+        </section>
+
+        <!-- Footer -->
+        <footer class="bg-stone-900 text-stone-400 border-t border-stone-800 text-xs py-10 px-6 text-center mt-auto font-mono">
+            <p class="max-w-lg mx-auto leading-relaxed">© 2026 GoalLedger Governance & Performance Alignment System. Highly optimized for SOC2 and strict internal compliance checking.</p>
+        </footer>
     </div>
 
-    <!-- Main Workspace Dashboard UI -->
+    <!-- SCREEN 2: DEDICATED LOGIN WORKSPACE -->
+    <div id="loginScreen" class="hidden min-h-screen flex flex-col bg-stone-50">
+        <nav class="border-b border-stone-200 bg-white/80 backdrop-blur-xs px-6 py-4 flex items-center justify-between">
+            <div class="inline-flex items-center space-x-3 cursor-pointer" onclick="navigateToLanding()">
+                <div class="w-10 h-10 bg-brand-600 rounded-xl flex items-center justify-center font-extrabold text-white shadow-md text-sm tracking-tighter">
+                    G
+                </div>
+                <div class="text-left">
+                    <span class="block font-extrabold tracking-tight text-stone-950 text-sm leading-none">Goal<span class="text-brand-600">Ledger</span></span>
+                    <span class="block text-[9px] text-stone-400 font-mono tracking-widest mt-1 uppercase leading-none">Performance Directory</span>
+                </div>
+            </div>
+            <button onclick="navigateToLanding()" class="text-xs font-bold text-stone-600 hover:text-brand-600 transition uppercase tracking-wider flex items-center gap-1.5">
+                <i data-lucide="arrow-left" class="w-4 h-4"></i> Back to Home
+            </button>
+        </nav>
+
+        <div class="flex-grow flex items-center justify-center px-6 py-12">
+            <div class="max-w-xl w-full bg-white border border-stone-200 shadow-2xl rounded-3xl p-8 sm:p-10 space-y-6 relative overflow-hidden">
+                <div class="absolute top-0 left-0 right-0 h-2 bg-brand-600"></div>
+
+                <div class="text-center space-y-2">
+                    <h2 class="text-xl font-bold tracking-tight text-stone-900 uppercase">Secure Employee Access</h2>
+                    <p class="text-xs text-stone-500 max-w-xs mx-auto leading-relaxed">Sign in with company credentials or use one of the Indian demo directories below.</p>
+                </div>
+
+                <!-- Demo Accounts Panel -->
+                <div id="quickFillHub" class="bg-stone-50 border border-stone-200 rounded-2xl p-4 text-xs text-stone-600 space-y-3">
+                    <p class="font-bold text-stone-900 flex items-center gap-2 border-b border-stone-150 pb-2">
+                        <i data-lucide="key" class="w-4 h-4 text-brand-600"></i>
+                        <span>Demo Accounts:</span>
+                    </p>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 max-h-56 overflow-y-auto pr-1">
+                        <!-- Priya (Employee) -->
+                        <div class="bg-white p-3 rounded-xl border border-stone-200/60 shadow-xs flex flex-col gap-1 text-left">
+                            <p class="font-bold text-stone-850">Priya Sharma</p>
+                            <p class="text-[10px] text-stone-500 font-mono mt-0.5"><span class="font-bold text-stone-700">Email:</span> priya.sharma@atomquest.co</p>
+                            <p class="text-[10px] text-stone-500 font-mono"><span class="font-bold text-stone-700">Pass:</span> password123</p>
+                            <span class="bg-brand-50 text-brand-700 px-1.5 py-0.5 rounded text-[8px] font-bold uppercase mt-1 inline-block w-max">Employee</span>
+                        </div>
+                        <!-- Aarav (Employee) -->
+                        <div class="bg-white p-3 rounded-xl border border-stone-200/60 shadow-xs flex flex-col gap-1 text-left">
+                            <p class="font-bold text-stone-850">Aarav Patel</p>
+                            <p class="text-[10px] text-stone-500 font-mono mt-0.5"><span class="font-bold text-stone-700">Email:</span> aarav.patel@atomquest.co</p>
+                            <p class="text-[10px] text-stone-500 font-mono"><span class="font-bold text-stone-700">Pass:</span> password123</p>
+                            <span class="bg-brand-50 text-brand-700 px-1.5 py-0.5 rounded text-[8px] font-bold uppercase mt-1 inline-block w-max">Employee</span>
+                        </div>
+                        <!-- Rajesh (L1 Manager) -->
+                        <div class="bg-white p-3 rounded-xl border border-stone-200/60 shadow-xs flex flex-col gap-1 text-left">
+                            <p class="font-bold text-stone-850">Rajesh Iyer</p>
+                            <p class="text-[10px] text-stone-500 font-mono mt-0.5"><span class="font-bold text-stone-700">Email:</span> rajesh.iyer@atomquest.co</p>
+                            <p class="text-[10px] text-stone-500 font-mono"><span class="font-bold text-stone-700">Pass:</span> password123</p>
+                            <span class="bg-amber-100 text-amber-900 px-1.5 py-0.5 rounded text-[8px] font-bold uppercase mt-1 inline-block w-max">L1 Manager</span>
+                        </div>
+                        <!-- Sunita (HR Admin) -->
+                        <div class="bg-white p-3 rounded-xl border border-stone-200/60 shadow-xs flex flex-col gap-1 text-left">
+                            <p class="font-bold text-stone-850">Sunita Deshmukh</p>
+                            <p class="text-[10px] text-stone-500 font-mono mt-0.5"><span class="font-bold text-stone-700">Email:</span> sunita.deshmukh@atomquest.co</p>
+                            <p class="text-[10px] text-stone-500 font-mono"><span class="font-bold text-stone-700">Pass:</span> password123</p>
+                            <span class="bg-emerald-100 text-emerald-900 px-1.5 py-0.5 rounded text-[8px] font-bold uppercase mt-1 inline-block w-max">Admin HR</span>
+                        </div>
+                    </div>
+                </div>
+
+                <form id="loginForm" class="space-y-4 text-xs text-stone-800 font-semibold">
+                    <div>
+                        <label class="block text-xs font-bold text-stone-500 mb-1 uppercase tracking-wider">Email Address</label>
+                        <input type="email" id="loginEmail" placeholder="e.g. priya.sharma@atomquest.co" class="w-full bg-stone-50 border border-stone-200 rounded-xl px-4 py-3 text-stone-850 font-medium placeholder:text-stone-400 focus:outline-none focus:border-brand-600 focus:ring-1 focus:ring-brand-600 font-mono text-xs" required>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-stone-500 mb-1 uppercase tracking-wider">Password</label>
+                        <input type="password" id="loginPassword" placeholder="••••••••" class="w-full bg-stone-50 border border-stone-200 rounded-xl px-4 py-3 text-stone-850 font-medium placeholder:text-stone-400 focus:outline-none focus:border-brand-600 focus:ring-1 focus:ring-brand-600 font-mono text-xs" required>
+                    </div>
+                    <button type="submit" class="w-full bg-brand-600 hover:bg-brand-700 text-white font-bold py-3.5 rounded-xl transition shadow-md uppercase tracking-wider text-xs flex items-center justify-center space-x-2">
+                        <span>Access GoalLedger Portal</span>
+                        <i data-lucide="arrow-right" class="w-4 h-4"></i>
+                    </button>
+                </form>
+            </div>
+        </div>
+
+        <footer class="bg-stone-100 border-t border-stone-200 text-stone-400 text-center text-xs py-6 font-mono">
+            <p>© 2026 GoalLedger Workspace Security Layer. SOC2 Audit-Ready.</p>
+        </footer>
+    </div>
+
+    <!-- SCREEN 3: ACTIVE WORKSPACE DASHBOARD -->
     <div id="appScreen" class="hidden flex-grow flex flex-col">
-        <!-- Dashboard Header -->
-        <header class="bg-white border-b border-stone-200/80 px-6 py-4 flex flex-wrap items-center justify-between gap-4">
-            <div class="flex items-center space-x-3">
-                <div class="w-8 h-8 bg-brand-600 rounded-lg flex items-center justify-center font-extrabold text-white shadow-sm text-xs border border-brand-700/20 tracking-tighter">
+        <header class="bg-white border-b border-stone-200 px-6 py-4 flex flex-wrap items-center justify-between gap-4">
+            <div class="flex items-center space-x-3 cursor-pointer" onclick="navigateToLanding()">
+                <div class="w-10 h-10 bg-brand-600 rounded-xl flex items-center justify-center font-extrabold text-white shadow-md text-sm tracking-tighter">
                     G
                 </div>
                 <div>
-                    <h1 class="text-xs font-bold tracking-tight text-stone-950 uppercase">
+                    <h1 class="text-sm font-extrabold tracking-tight text-stone-950 uppercase">
                         GoalLedger
                     </h1>
-                    <p class="text-[10px] text-stone-400 font-mono">Performance alignment and governance logs</p>
+                    <p class="text-[11px] text-stone-400 font-mono">Performance alignment and governance logs</p>
                 </div>
             </div>
 
-            <!-- Parameters controls -->
-            <div class="bg-stone-50 border border-stone-200 p-1.5 rounded-lg flex flex-wrap items-center gap-2 text-xs">
-                <!-- Simulation Phase Selection -->
-                <div class="flex items-center space-x-1 bg-white border border-stone-200/80 rounded px-2.5 py-1">
-                    <label class="text-stone-400 text-[10px] font-bold uppercase tracking-wider">Active Period:</label>
-                    <select id="simCycle" class="bg-transparent text-stone-850 font-bold focus:outline-none cursor-pointer">
-                        <option value="GOAL_SETTING" class="bg-white text-stone-850">Goal Setting Phase (May)</option>
-                        <option value="Q1" class="bg-white text-stone-850">Q1 Progress Check-in (July)</option>
-                        <option value="Q2" class="bg-white text-stone-850">Q2 Progress Check-in (Oct)</option>
-                        <option value="Q3" class="bg-white text-stone-850">Q3 Progress Check-in (Jan)</option>
-                        <option value="Q4" class="bg-white text-stone-850">Q4 Final Annual Review (Mar/Apr)</option>
+            <!-- Onboarding sandbox controller helper alert -->
+            <div class="bg-amber-50 border border-amber-200 p-2.5 rounded-xl flex flex-col sm:flex-row items-start sm:items-center gap-2 text-xs text-amber-900 max-w-sm animate-pulse">
+                <div class="p-1 bg-amber-100 rounded-lg text-amber-700">
+                    <i data-lucide="info" class="w-4 h-4"></i>
+                </div>
+                <p class="leading-relaxed font-medium">
+                    <span class="font-bold block text-amber-950">Active Testing Sandbox</span>
+                    Toggle cycle periods or swap user roles anytime. Live updates persist.
+                </p>
+            </div>
+
+            <!-- Sandbox controls -->
+            <div class="bg-stone-50 border border-stone-200 p-2 rounded-xl flex flex-wrap items-center gap-3 text-xs">
+                <div class="flex items-center space-x-2 bg-white border border-stone-200/80 rounded-lg px-3 py-1.5">
+                    <label class="text-stone-400 text-[10px] font-bold uppercase tracking-wider">Cycle Period:</label>
+                    <select id="simCycle" class="bg-transparent text-stone-850 font-bold focus:outline-none cursor-pointer text-xs">
+                        <option value="GOAL_SETTING">Goal Setting Phase (May)</option>
+                        <option value="Q1">Q1 Progress Check-in (July)</option>
+                        <option value="Q2">Q2 Progress Check-in (Oct)</option>
+                        <option value="Q3">Q3 Progress Check-in (Jan)</option>
+                        <option value="Q4">Q4 Final Annual Review (Mar/Apr)</option>
                     </select>
                 </div>
 
-                <div class="flex items-center space-x-2 px-2.5 py-1 bg-white border border-stone-200/80 rounded">
-                    <div class="w-1.5 h-1.5 bg-brand-600 rounded-full animate-pulse"></div>
-                    <span id="userBadge" class="font-mono text-[10px] text-stone-600">User</span>
+                <div class="flex items-center space-x-2 px-3 py-1.5 bg-white border border-stone-200/80 rounded-lg">
+                    <div class="w-2 h-2 bg-brand-600 rounded-full animate-pulse"></div>
+                    <span id="userBadge" class="font-mono text-[10px] font-bold text-stone-600">User</span>
                 </div>
 
-                <button id="btnLogout" class="bg-stone-100 hover:bg-stone-200 border border-stone-200 text-stone-700 px-3 py-1 rounded text-[10px] font-semibold tracking-wider uppercase transition">
+                <button id="btnLogout" class="bg-stone-100 hover:bg-stone-200 border border-stone-200 text-stone-700 px-4 py-1.5 rounded-lg text-xs font-bold tracking-wider uppercase transition">
                     Logout
                 </button>
             </div>
         </header>
 
-        <!-- Main Scaffolding Workspace Grid -->
+        <!-- Main Workspace Grid -->
         <main class="flex-grow p-4 sm:p-6 max-w-7xl mx-auto w-full grid grid-cols-1 lg:grid-cols-12 gap-6">
             
-            <!-- Dynamic Control Sidebar -->
-            <div class="lg:col-span-3 space-y-4">
+            <!-- LEFT CONTROL SIDEBAR -->
+            <div class="lg:col-span-3 space-y-5">
                 
-                <!-- Routing panels dynamically generated based on active role permissions -->
-                <div class="bg-white border border-stone-200 rounded-xl p-4 space-y-1">
-                    <p class="text-[9px] font-bold text-stone-400 uppercase tracking-widest px-1 mb-2">Access Control Modules</p>
+                <!-- Modules Navigation -->
+                <div class="bg-white border border-stone-200 rounded-2xl p-4 space-y-1 shadow-xs">
+                    <p class="text-[10px] font-bold text-stone-400 uppercase tracking-widest px-1 mb-2">Workspace Modules</p>
                     <div id="sidebarNavigation" class="space-y-1">
-                        <!-- Instantiated Dynamically -->
+                        <!-- Loaded dynamically -->
                     </div>
                 </div>
 
-                <!-- Global Organization index gauge -->
-                <div class="bg-white border border-stone-200 p-5 rounded-xl text-center space-y-4">
-                    <h3 class="text-[9px] font-bold text-stone-400 uppercase tracking-widest">Global Governance Index</h3>
+                <!-- Global compliance index widget gauge -->
+                <div class="bg-white border border-stone-200 p-5 rounded-2xl text-center space-y-4 shadow-xs">
+                    <h3 class="text-[10px] font-bold text-stone-400 uppercase tracking-widest">Global Review Sign-Off Gauge</h3>
                     <div class="relative inline-flex items-center justify-center">
                         <svg class="w-24 h-24 transform -rotate-90">
-                            <circle cx="48" cy="48" r="40" stroke="#f5f5f4" stroke-width="6" fill="transparent" />
-                            <circle id="gaugeCircle" cx="48" cy="48" r="40" stroke="#d97706" stroke-width="6" fill="transparent" stroke-dasharray="251.2" stroke-dashoffset="251.2" stroke-linecap="round" class="transition-all duration-700 ease-out" />
+                            <circle cx="48" cy="48" r="40" stroke="#faf9f5" stroke-width="8" fill="transparent" />
+                            <circle id="gaugeCircle" cx="48" cy="48" r="40" stroke="#d97706" stroke-width="8" fill="transparent" stroke-dasharray="251.2" stroke-dashoffset="251.2" stroke-linecap="round" class="transition-all duration-700 ease-out" />
                         </svg>
                         <span id="gaugeLabel" class="absolute text-sm font-bold text-stone-800 font-mono">0%</span>
                     </div>
-                    <div class="grid grid-cols-2 gap-2 text-[10px] border-t border-stone-100 pt-3 text-stone-500">
+                    <div class="grid grid-cols-2 gap-2 text-xs border-t border-stone-100 pt-3 text-stone-500">
                         <div>
-                            <p class="text-stone-400 uppercase font-semibold">Pending Review</p>
-                            <p id="indexPending" class="font-bold text-stone-800 text-xs font-mono mt-0.5">0</p>
+                            <p class="text-stone-400 uppercase font-semibold text-[9px] tracking-wider">Pending Review</p>
+                            <p id="indexPending" class="font-bold text-stone-800 text-sm font-mono mt-0.5">0</p>
                         </div>
                         <div>
-                            <p class="text-stone-400 uppercase font-semibold">Approved & Locked</p>
-                            <p id="indexApproved" class="font-bold text-stone-800 text-xs font-mono mt-0.5">0</p>
+                            <p class="text-stone-400 uppercase font-semibold text-[9px] tracking-wider">Approved Sheets</p>
+                            <p id="indexApproved" class="font-bold text-stone-800 text-sm font-mono mt-0.5">0</p>
                         </div>
                     </div>
-                    <button id="btnCSV" class="w-full bg-stone-50 hover:bg-stone-100/60 border border-stone-200 text-stone-700 text-[10px] font-semibold py-2 px-3 rounded flex items-center justify-center space-x-1.5 transition">
-                        <i data-lucide="file-text" class="w-3.5 h-3.5 text-stone-500"></i>
+                    <button id="btnCSV" class="w-full bg-stone-50 hover:bg-stone-100 border border-stone-200 text-stone-700 text-xs font-semibold py-2.5 px-3 rounded-xl flex items-center justify-center space-x-1.5 transition">
+                        <i data-lucide="file-text" class="w-4 h-4 text-stone-500"></i>
                         <span>Export CSV Compliance Report</span>
                     </button>
                 </div>
 
-                <!-- Live Teams Notification Deck -->
-                <div class="bg-white border border-stone-200 p-4 rounded-xl space-y-3">
-                    <div class="flex items-center space-x-1.5 text-stone-500">
-                        <i data-lucide="bell" class="w-4 h-4 text-stone-400"></i>
-                        <h3 class="text-[9px] font-bold uppercase tracking-widest text-stone-500">Activity & Teams Feed</h3>
-                    </div>
-                    <div id="notificationList" class="space-y-2.5 max-h-52 overflow-y-auto pr-1">
-                        <div class="bg-stone-50/80 border border-stone-200/60 border-l-2 border-l-brand-600 p-2.5 rounded-r text-[9px] text-stone-600 space-y-1">
-                            <p class="font-bold text-stone-800 leading-tight">Cycle Initiated</p>
-                            <p>Goals configuration phase is active.</p>
+                <!-- Simulated MS Teams Interactive Webhook Card Drawer -->
+                <div class="bg-white border border-stone-200 p-4 rounded-2xl space-y-3 shadow-xs">
+                    <div class="flex items-center justify-between text-stone-500 border-b border-stone-100 pb-2">
+                        <div class="flex items-center space-x-1.5">
+                            <i data-lucide="bell" class="w-4 h-4 text-brand-600"></i>
+                            <h3 class="text-[10px] font-bold uppercase tracking-widest text-stone-600">Teams Webhook Cards</h3>
                         </div>
+                        <span class="text-[9px] bg-brand-100 text-brand-800 px-2 py-0.5 rounded-full font-mono font-bold animate-pulse">Live</span>
+                    </div>
+                    <div id="teamsNotificationFeed" class="space-y-3 max-h-56 overflow-y-auto pr-1">
+                        <!-- Loaded dynamically with adaptive cards -->
+                    </div>
+                </div>
+
+                <!-- Simulated Local SMTP transactional email dashboard -->
+                <div class="bg-stone-950 text-stone-300 p-4 rounded-2xl space-y-3 border border-stone-800 shadow-xs">
+                    <div class="flex items-center space-x-1.5 text-brand-500 border-b border-stone-800 pb-2">
+                        <i data-lucide="mail" class="w-4 h-4"></i>
+                        <h3 class="text-[10px] font-bold uppercase tracking-widest text-stone-200">Email SMTP Log Feed</h3>
+                    </div>
+                    <div id="emailLogFeed" class="space-y-3 max-h-48 overflow-y-auto pr-1 text-xs">
+                        <!-- Email records load dynamically -->
                     </div>
                 </div>
 
             </div>
 
-            <!-- Dynamic Workspace Core Dashboard Panels -->
+            <!-- DYNAMIC DASHBOARD WORKSPACE -->
+            <!-- -->
             <div class="lg:col-span-9 space-y-6">
 
                 <!-- 1. EMPLOYEE PERSONAL WORKSPACE -->
                 <section id="employeeWorkspace" class="space-y-6 hidden">
-                    <div class="bg-white border border-stone-200 p-5 rounded-xl flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-                        <div>
-                            <h2 class="text-xs font-bold text-stone-800 uppercase tracking-wider">Goal Alignment Sheet</h2>
-                            <p class="text-xs text-stone-500 mt-1">Configure parameters, allocate weightages, and update quarterly progress.</p>
+                    
+                    <!-- Friendly Helper Onboarding Guide -->
+                    <div class="bg-stone-900 text-white p-5 rounded-2xl flex flex-col md:flex-row justify-between items-start md:items-center gap-4 shadow-sm relative overflow-hidden">
+                        <div class="absolute right-4 top-0 opacity-10 pointer-events-none transform translate-y-2">
+                            <i data-lucide="compass" class="w-32 h-32 text-white"></i>
                         </div>
-                        <div id="sheetStatusPill" class="text-xs font-mono font-semibold">
-                            <!-- Populated dynamically -->
+                        <div class="space-y-1 z-10">
+                            <h2 class="text-sm font-bold uppercase tracking-wider text-brand-500">Employee Workspace Guidelines</h2>
+                            <p class="text-xs text-stone-300 max-w-xl leading-relaxed">
+                                Welcome to your Goal ledger! Complete the steps below:
+                                <br>1. Complete and log focus targets ensuring your weightages total <strong class="text-white">exactly 100%</strong>.
+                                <br>2. Submit for your Manager's approval to lock draft items.
+                                <br>3. Once approved, use check-in quarters to log your actual outcomes.
+                            </p>
+                        </div>
+                        <div id="sheetStatusPill" class="text-xs font-mono font-bold z-10">
+                            <!-- Handled dynamically -->
                         </div>
                     </div>
 
-                    <!-- Enforced corporate guardrail indicator blocks -->
+                    <!-- Validation Indicators -->
                     <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                        <div class="bg-white border border-stone-200 p-4 rounded-xl flex items-center space-x-3">
-                            <div class="p-2.5 bg-stone-50 border border-stone-100 text-stone-500 rounded">
-                                <i data-lucide="layers" class="w-4.5 h-4.5"></i>
+                        <div class="bg-white border border-stone-200 p-5 rounded-2xl shadow-xs flex items-center space-x-4">
+                            <div class="p-3 bg-stone-50 border border-stone-100 text-stone-500 rounded-xl">
+                                <i data-lucide="layers" class="w-5 h-5"></i>
                             </div>
                             <div>
-                                <p class="text-[9px] text-stone-400 font-bold uppercase tracking-wider">Registered Goals Limit</p>
-                                <p id="ruleGoalCount" class="text-xs font-bold text-stone-800 font-mono mt-0.5">0 / 8 goals max</p>
+                                <p class="text-[10px] text-stone-400 font-bold uppercase tracking-wider">Elected Goals</p>
+                                <p id="ruleGoalCount" class="text-sm font-bold text-stone-800 font-mono mt-0.5">0 / 8 goals max</p>
                             </div>
                         </div>
-                        <div class="bg-white border border-stone-200 p-4 rounded-xl flex items-center space-x-3">
-                            <div class="p-2.5 bg-stone-50 border border-stone-100 text-stone-500 rounded">
-                                <i data-lucide="activity" class="w-4.5 h-4.5"></i>
+                        <div class="bg-white border border-stone-200 p-5 rounded-2xl shadow-xs flex items-center space-x-4">
+                            <div class="p-3 bg-stone-50 border border-stone-100 text-stone-500 rounded-xl">
+                                <i data-lucide="activity" class="w-5 h-5"></i>
                             </div>
                             <div>
-                                <p class="text-[9px] text-stone-400 font-bold uppercase tracking-wider">Aggregate Goal Weightage</p>
-                                <p id="ruleTotalWeight" class="text-xs font-bold font-mono mt-0.5">0% / 100% required</p>
+                                <p class="text-[10px] text-stone-400 font-bold uppercase tracking-wider">Total Weight Assigned</p>
+                                <p id="ruleTotalWeight" class="text-sm font-bold font-mono mt-0.5">0% / 100% required</p>
                             </div>
                         </div>
-                        <div class="bg-white border border-stone-200 p-4 rounded-xl flex items-center space-x-3">
-                            <div class="p-2.5 bg-stone-50 border border-stone-100 text-stone-500 rounded">
-                                <i data-lucide="sliders" class="w-4.5 h-4.5"></i>
+                        <div class="bg-white border border-stone-200 p-5 rounded-2xl shadow-xs flex items-center space-x-4">
+                            <div class="p-3 bg-stone-50 border border-stone-100 text-stone-500 rounded-xl">
+                                <i data-lucide="sliders" class="w-5 h-5"></i>
                             </div>
                             <div>
-                                <p class="text-[9px] text-stone-400 font-bold uppercase tracking-wider">Individual Goal Weightage</p>
-                                <p class="text-xs font-bold text-stone-850 font-mono mt-0.5">10% minimum per goal</p>
+                                <p class="text-[10px] text-stone-400 font-bold uppercase tracking-wider">Min Individual weight</p>
+                                <p class="text-sm font-bold text-stone-850 font-mono mt-0.5">10% minimum per goal</p>
                             </div>
                         </div>
                     </div>
 
-                    <!-- Real-time weightage bar helper -->
-                    <div class="bg-white border border-stone-200 p-4 rounded-xl space-y-2">
-                        <div class="flex justify-between text-[10px] font-bold text-stone-500 uppercase tracking-wider">
-                            <span>Goal Sheet Weightage Distribution</span>
+                    <!-- Dynamic Weightage Distribution bar -->
+                    <div class="bg-white border border-stone-200 p-5 rounded-2xl space-y-3 shadow-xs">
+                        <div class="flex justify-between text-xs font-bold text-stone-500 uppercase tracking-wider">
+                            <span>Goal Weightage Distribution Map</span>
                             <span id="weightSummaryText" class="font-mono text-stone-700">0%</span>
                         </div>
-                        <div class="w-full bg-stone-100 h-2 rounded-full overflow-hidden flex" id="weightageBarContainer">
-                            <!-- Segmented colored weight bands -->
+                        <div class="w-full bg-stone-100 h-3 rounded-full overflow-hidden flex" id="weightageBarContainer">
+                            <!-- Segmented color slots -->
                         </div>
                     </div>
 
-                    <!-- Add Goal Draft Form -->
-                    <div id="goalDraftingForm" class="bg-white border border-stone-200 p-5 rounded-xl space-y-4 hidden">
+                    <!-- Create Goal Form with S.M.A.R.T. Copilot Helper inside -->
+                    <div id="goalDraftingForm" class="bg-white border border-stone-200 p-6 rounded-2xl space-y-5 shadow-xs hidden">
                         <div class="flex items-center space-x-2 border-b border-stone-100 pb-3">
-                            <div class="w-1 h-3.5 bg-brand-600 rounded-full"></div>
-                            <h3 class="font-bold text-stone-800 text-xs uppercase tracking-wider">Draft New Alignment Metric</h3>
+                            <div class="w-2 h-5 bg-brand-600 rounded"></div>
+                            <h3 class="font-bold text-stone-800 text-xs uppercase tracking-wider">Add Goal to draft</h3>
                         </div>
-                        <form id="addGoalForm" class="grid grid-cols-1 md:grid-cols-12 gap-4 text-xs text-stone-850">
+                        <form id="addGoalForm" class="grid grid-cols-1 md:grid-cols-12 gap-5 text-sm text-stone-850">
+                            
+                            <div class="md:col-span-12 bg-amber-50/50 border border-amber-200 p-4 rounded-xl text-xs text-amber-900 leading-relaxed">
+                                <span class="font-bold block mb-1">💡 Tip for Draft Alignment:</span>
+                                Align your titles with starting verbs (e.g., "Implement Node Audit Logs") and set targets matching your measured metric logic.
+                            </div>
+
                             <div class="md:col-span-4">
-                                <label class="block text-[10px] font-bold text-stone-500 mb-1 uppercase tracking-wider">Focus Thrust Area</label>
-                                <select id="goalThrust" class="w-full bg-stone-50 border border-stone-200 rounded p-2 text-stone-800 focus:ring-1 focus:ring-stone-400 focus:outline-none cursor-pointer">
+                                <label class="block text-xs font-bold text-stone-500 mb-1.5 uppercase tracking-wider">Focus Area (Strategic Alignment)</label>
+                                <select id="goalThrust" class="w-full bg-stone-50 border border-stone-200 rounded-xl p-3 text-stone-800 focus:ring-1 focus:ring-brand-600 focus:outline-none cursor-pointer">
                                     <option value="Revenue & Growth">Revenue & Growth</option>
                                     <option value="Customer Experience">Customer Experience</option>
                                     <option value="Operational Excellence">Operational Excellence</option>
@@ -306,269 +585,522 @@
                                 </select>
                             </div>
                             <div class="md:col-span-5">
-                                <label class="block text-[10px] font-bold text-stone-500 mb-1 uppercase tracking-wider">Goal Metric Title</label>
-                                <input type="text" id="goalTitle" placeholder="e.g. Expand cloud backend response performance" class="w-full bg-stone-50 border border-stone-200 rounded p-2 text-stone-800 placeholder:text-stone-400 focus:ring-1 focus:ring-stone-400 focus:outline-none" required>
+                                <label class="block text-xs font-bold text-stone-500 mb-1.5 uppercase tracking-wider font-semibold">Goal Metric Title</label>
+                                <div class="relative">
+                                    <input type="text" id="goalTitle" placeholder="Expand automation response criteria" class="w-full bg-stone-50 border border-stone-200 rounded-xl p-3 text-stone-850 focus:ring-1 focus:ring-brand-600 focus:outline-none pr-28" required>
+                                    <button type="button" id="btnAICopilot" class="absolute right-2 top-2 bg-brand-600 hover:bg-brand-700 text-white rounded-lg px-2.5 py-1.5 text-xs font-bold uppercase transition flex items-center gap-1 shadow-sm">
+                                        <i data-lucide="sparkles" class="w-3.5 h-3.5"></i> Assist
+                                    </button>
+                                </div>
+                                <span id="inlineTitleWarning" class="text-xs text-rose-600 font-semibold block mt-1.5 hidden">⚠ Title should start with an action verb (e.g., Optimize, Launch).</span>
                             </div>
                             <div class="md:col-span-3">
-                                <label class="block text-[10px] font-bold text-stone-500 mb-1 uppercase tracking-wider">Unit of Measure (UoM)</label>
-                                <select id="goalUOM" class="w-full bg-stone-50 border border-stone-200 rounded p-2 text-stone-800 focus:ring-1 focus:ring-stone-400 focus:outline-none cursor-pointer">
+                                <label class="block text-xs font-bold text-stone-500 mb-1.5 uppercase tracking-wider font-semibold">Goal Type (UoM)</label>
+                                <select id="goalUOM" class="w-full bg-stone-50 border border-stone-200 rounded-xl p-3 text-stone-850 focus:ring-1 focus:ring-brand-600 focus:outline-none cursor-pointer">
                                     <option value="Numeric (Min)">Numeric (Min) - More is better</option>
                                     <option value="Numeric (Max)">Numeric (Max) - Less is better</option>
                                     <option value="Percent (Min)">Percent (Min)</option>
                                     <option value="Percent (Max)">Percent (Max)</option>
-                                    <option value="Timeline">Timeline - Target Date</option>
+                                    <option value="Timeline">Timeline - Complete Date</option>
                                     <option value="Zero-Based">Zero-Based - Incident Minimization</option>
                                 </select>
                             </div>
                             <div class="md:col-span-4">
-                                <label class="block text-[10px] font-bold text-stone-500 mb-1 uppercase tracking-wider">Assigned Target Value</label>
-                                <input type="text" id="goalTarget" placeholder="e.g. 150 or Date 'YYYY-MM-DD'" class="w-full bg-stone-50 border border-stone-200 rounded p-2 text-stone-800 placeholder:text-stone-400 focus:ring-1 focus:ring-stone-400 focus:outline-none" required>
+                                <label class="block text-xs font-bold text-stone-500 mb-1.5 uppercase tracking-wider">Assigned Target Value</label>
+                                <input type="text" id="goalTarget" placeholder="e.g. 100 or Date 'YYYY-MM-DD'" class="w-full bg-stone-50 border border-stone-200 rounded-xl p-3 text-stone-850 placeholder:text-stone-400 focus:ring-1 focus:ring-brand-600 focus:outline-none" required>
                             </div>
                             <div class="md:col-span-2">
-                                <label class="block text-[10px] font-bold text-stone-500 mb-1 uppercase tracking-wider">Weightage (%)</label>
-                                <input type="number" id="goalWeightage" placeholder="Min 10" class="w-full bg-stone-50 border border-stone-200 rounded p-2 text-stone-800 placeholder:text-stone-400 focus:ring-1 focus:ring-stone-400 focus:outline-none" required>
+                                <label class="block text-xs font-bold text-stone-500 mb-1.5 uppercase tracking-wider">Weightage (%)</label>
+                                <input type="number" id="goalWeightage" placeholder="Min 10" class="w-full bg-stone-50 border border-stone-200 rounded-xl p-3 text-stone-850 placeholder:text-stone-400 focus:ring-1 focus:ring-brand-600 focus:outline-none" required>
+                                <span id="inlineWeightageWarning" class="text-xs text-rose-600 font-semibold block mt-1.5 hidden">⚠ Weight must be at least 10%.</span>
                             </div>
                             <div class="md:col-span-6">
-                                <label class="block text-[10px] font-bold text-stone-500 mb-1 uppercase tracking-wider">Actionable Description & Scope</label>
-                                <input type="text" id="goalDesc" placeholder="Briefly describe operational parameters..." class="w-full bg-stone-50 border border-stone-200 rounded p-2 text-stone-800 placeholder:text-stone-400 focus:ring-1 focus:ring-stone-400 focus:outline-none">
+                                <label class="block text-xs font-bold text-stone-500 mb-1.5 uppercase tracking-wider">Actionable Description & Scope</label>
+                                <input type="text" id="goalDesc" placeholder="Describe implementation criteria..." class="w-full bg-stone-50 border border-stone-200 rounded-xl p-3 text-stone-850 placeholder:text-stone-400 focus:ring-1 focus:ring-brand-600 focus:outline-none">
                             </div>
+
+                            <!-- Interactive Copilot Assistant Response -->
+                            <div id="aiCopilotResponse" class="md:col-span-12 hidden bg-brand-50 border border-brand-200 p-5 rounded-2xl space-y-3">
+                                <div class="flex items-center justify-between">
+                                    <div class="flex items-center space-x-1.5 text-brand-850 font-bold">
+                                        <i data-lucide="sparkles" class="w-5 h-5 text-brand-600"></i>
+                                        <span>AI Assistant Goal Audit (SMART Criteria)</span>
+                                    </div>
+                                    <span id="aiFeedbackScore" class="bg-brand-200 text-brand-900 px-3 py-1 rounded-lg text-xs font-bold font-mono">Score: 0/100</span>
+                                </div>
+                                <div id="aiFeedbackList" class="text-xs text-stone-600 space-y-1.5 leading-relaxed font-medium">
+                                    <!-- Populated dynamically -->
+                                </div>
+                            </div>
+
                             <div class="md:col-span-12 flex justify-end">
-                                <button type="submit" class="bg-brand-600 hover:bg-brand-700 text-white font-semibold text-[11px] px-5 py-2.5 rounded shadow-sm flex items-center space-x-1.5 transition uppercase tracking-wider">
+                                <button type="submit" class="bg-brand-600 hover:bg-brand-700 text-white font-bold text-xs px-6 py-3.5 rounded-xl flex items-center space-x-1.5 transition uppercase tracking-wider shadow-sm">
                                     <i data-lucide="plus-circle" class="w-4 h-4"></i>
-                                    <span>Add Goal To Draft</span>
+                                    <span>Add Goal to Draft</span>
                                 </button>
                             </div>
                         </form>
                     </div>
 
-                    <!-- Active Goals Draft List table -->
-                    <div class="bg-white border border-stone-200 p-5 rounded-xl space-y-4">
+                    <!-- Enrolled Goals Tables -->
+                    <div class="bg-white border border-stone-200 p-5 rounded-2xl space-y-4 shadow-xs">
                         <div class="flex flex-wrap justify-between items-center gap-2">
-                            <h3 class="font-bold text-stone-850 text-xs uppercase tracking-wider">Goal Alignment Enrollments</h3>
-                            <button id="btnSubmitSheet" class="bg-brand-600 hover:bg-brand-700 text-white font-semibold text-[11px] px-5 py-2.5 rounded flex items-center space-x-1.5 shadow-sm hidden transition uppercase tracking-wider">
+                            <h3 class="font-bold text-stone-850 text-xs uppercase tracking-wider">Enrolled Goal Alignments</h3>
+                            <button id="btnSubmitSheet" class="bg-brand-600 hover:bg-brand-700 text-white font-bold text-xs px-6 py-3 rounded-xl flex items-center space-x-1.5 shadow-md hidden transition uppercase tracking-wider">
                                 <i data-lucide="send" class="w-4 h-4"></i>
                                 <span>Lock & Submit Goal Sheet</span>
                             </button>
                         </div>
 
-                        <div class="overflow-x-auto border border-stone-200 rounded-lg">
-                          <table class="w-full text-left text-xs border-collapse">
+                        <!-- Real-time dynamic warning banner on goal validation limits -->
+                        <div id="draftLimitWarningBanner" class="bg-rose-50 border border-rose-200 text-rose-900 p-4 rounded-xl text-xs leading-relaxed hidden">
+                            <span class="font-bold block mb-0.5">⚠ Configuration Incomplete:</span>
+                            To enable submission, your total goal weightage must sum to exactly 100%. Check your draft items below.
+                        </div>
+
+                        <div class="overflow-x-auto border border-stone-200 rounded-xl">
+                          <table class="w-full text-left text-sm border-collapse">
                             <thead>
-                              <tr class="bg-stone-50 text-stone-500 font-semibold uppercase tracking-wider text-[10px]">
-                                <th class="p-4 border-b border-stone-200">Details & Thrust</th>
-                                <th class="p-4 border-b border-stone-200">UoM</th>
-                                <th class="p-4 border-b border-stone-200">Weightage</th>
-                                <th class="p-4 border-b border-stone-200">Target</th>
+                              <tr class="bg-stone-50 text-stone-500 font-bold uppercase tracking-wider text-[10px] border-b border-stone-200">
+                                <th class="p-4">Details & Strategy Focus</th>
+                                <th class="p-4">UoM</th>
+                                <th class="p-4">Weightage</th>
+                                <th class="p-4">Target Outcome</th>
                                 <th class="p-4 text-center emp-quarter-col hidden bg-stone-50 border-b border-stone-200">Logged Actual</th>
-                                <th class="p-4 text-center emp-quarter-col hidden bg-stone-50 border-b border-stone-200">Progress %</th>
+                                <th class="p-4 text-center emp-quarter-col hidden bg-stone-50 border-b border-stone-200">Progress Score</th>
                                 <th class="p-4 text-center emp-quarter-col hidden bg-stone-50 border-b border-stone-200">Status</th>
-                                <th class="p-4 text-right border-b border-stone-200">Action</th>
+                                <th class="p-4 text-right">Settings</th>
                               </tr>
                             </thead>
                             <tbody id="employeeGoalTable" class="divide-y divide-stone-100 font-medium text-stone-700">
-                              <!-- Dynamically generated rows -->
+                              <!-- Loaded dynamically -->
                             </tbody>
                           </table>
                         </div>
 
-                        <!-- L1 Check-in commentaries box -->
-                        <div id="feedbackCommentsBox" class="bg-stone-50 border border-stone-200 rounded p-4 text-xs space-y-2 hidden">
+                        <!-- Comments review box -->
+                        <div id="feedbackCommentsBox" class="bg-stone-50 border border-stone-200 rounded-xl p-4 text-xs space-y-2 hidden">
                             <div class="font-bold text-stone-800 flex items-center space-x-1.5">
-                                <i data-lucide="message-square" class="w-4 h-4 text-stone-400"></i>
-                                <span id="commentsBoxHeader">L1 Review Comments</span>
+                                <i data-lucide="message-square" class="w-4.5 h-4.5 text-stone-400"></i>
+                                <span id="commentsBoxHeader">L1 Manager Comments</span>
                             </div>
-                            <p id="commentsBoxText" class="text-stone-500 italic">No feedback comments saved.</p>
+                            <p id="commentsBoxText" class="text-stone-500 italic font-medium leading-relaxed"></p>
                         </div>
                     </div>
                 </section>
 
-                <!-- 2. MANAGER INTERACTIVE REVIEW HUB -->
+                <!-- 2. MANAGER WORKSPACE -->
+                <!-- -->
                 <section id="managerWorkspace" class="space-y-6 hidden">
-                    <div class="bg-white border border-stone-200 p-5 rounded-xl">
-                        <h2 class="text-xs font-bold text-stone-850 uppercase tracking-wider">Team Evaluation & Reviews Dashboard</h2>
-                        <p class="text-xs text-stone-500 mt-1">Select reporting subordinates, perform inline target updates, and log progress commentaries.</p>
+                    
+                    <!-- Friendly Helper Onboarding Guide for L1 Managers -->
+                    <div class="bg-stone-900 text-white p-5 rounded-2xl flex flex-col md:flex-row justify-between items-start md:items-center gap-4 shadow-sm relative overflow-hidden">
+                        <div class="absolute right-4 top-0 opacity-10 pointer-events-none transform translate-y-2">
+                            <i data-lucide="users" class="w-32 h-32 text-white"></i>
+                        </div>
+                        <div class="space-y-1 z-10">
+                            <h2 class="text-sm font-bold uppercase tracking-wider text-brand-500">Manager Dashboard Guidelines</h2>
+                            <p class="text-xs text-stone-300 max-w-xl leading-relaxed">
+                                Use this portal to direct reporting lines:
+                                <br>1. Select a subordinate employee from the dynamic buttons below.
+                                <br>2. Edit draft parameters inline before signing off or returning for rework.
+                                <br>3. Manage and correct quarterly actual outcomes and save check-in comments.
+                            </p>
+                        </div>
                     </div>
 
-                    <!-- Direct Subordinate Selector tabs -->
-                    <div id="subordinateTabs" class="flex flex-wrap gap-2">
-                        <!-- Instantiated dynamically -->
+                    <!-- Subordinate selecting tabs -->
+                    <div id="subordinateTabs" class="flex flex-wrap gap-2.5">
+                        <!-- Loaded dynamically -->
                     </div>
 
-                    <!-- Selected Direct Subordinate Review card -->
-                    <div id="subordinateReviewArea" class="bg-white border border-stone-200 p-5 rounded-xl space-y-5 hidden">
+                    <!-- Manager Dashboard Team Graph-Based Analytics Visual -->
+                    <div class="bg-white border border-stone-200 p-5 rounded-2xl space-y-3 shadow-xs">
+                        <div class="flex items-center space-x-2 border-b border-stone-150 pb-2">
+                            <i data-lucide="bar-chart-3" class="w-4.5 h-4.5 text-brand-600"></i>
+                            <h3 class="text-[10px] font-bold text-stone-500 uppercase tracking-widest">Subordinate Achievement comparison matrix</h3>
+                        </div>
+                        <div class="relative w-full h-56">
+                            <canvas id="managerTeamChart"></canvas>
+                        </div>
+                    </div>
+
+                    <!-- Active Subordinate Review area -->
+                    <div id="subordinateReviewArea" class="bg-white border border-stone-200 p-5 rounded-2xl space-y-5 hidden shadow-xs">
                         <div class="flex flex-wrap justify-between items-center border-b border-stone-100 pb-4 gap-3">
                             <div>
-                                <h3 id="reviewSubName" class="text-xs font-bold text-stone-800 uppercase tracking-wider">Subordinate Evaluation</h3>
-                                <p id="reviewSubStatus" class="text-[11px] text-stone-500 mt-0.5">Aggregate Allocated Weightage: 0% / 100</p>
+                                <h3 id="reviewSubName" class="text-sm font-bold text-stone-800 uppercase tracking-wider">Evaluation Sheet</h3>
+                                <p id="reviewSubStatus" class="text-xs text-stone-500 mt-1">Subordinate Status Summary</p>
                             </div>
                             <div id="managerReviewActions" class="flex space-x-2 hidden">
-                                <button id="btnManagerRework" class="bg-stone-100 hover:bg-stone-200 text-stone-700 border border-stone-200 px-4 py-2 rounded text-[11px] font-semibold tracking-wider uppercase transition">Return for Rework</button>
-                                <button id="btnManagerApprove" class="bg-brand-600 hover:bg-brand-700 text-white px-4 py-2 rounded text-[11px] font-semibold tracking-wider uppercase transition">Approve & Lock Sheet</button>
+                                <button id="btnManagerRework" class="bg-stone-100 hover:bg-stone-200 text-stone-700 border border-stone-200 px-5 py-3 rounded-xl text-xs font-bold uppercase transition">Return for Rework</button>
+                                <button id="btnManagerApprove" class="bg-brand-600 hover:bg-brand-700 text-white px-5 py-3 rounded-xl text-xs font-bold uppercase transition shadow-sm">Approve & Lock goals</button>
                             </div>
                         </div>
 
-                        <!-- Indirect goal tracking table -->
-                        <div class="overflow-x-auto border border-stone-200 rounded-lg">
-                          <table class="w-full text-left text-xs border-collapse">
+                        <!-- Goal Metrics table with Check-In Modifiers for L1 Manager -->
+                        <div class="overflow-x-auto border border-stone-200 rounded-xl">
+                          <table class="w-full text-left text-sm border-collapse">
                             <thead>
-                              <tr class="bg-stone-50 text-stone-500 font-semibold uppercase tracking-wider text-[10px]">
-                                <th class="p-4 border-b border-stone-200">Details & Thrust</th>
-                                <th class="p-4 border-b border-stone-200">UoM</th>
-                                <th class="p-4 border-b border-stone-200">Weightage</th>
-                                <th class="p-4 border-b border-stone-200">Target</th>
+                              <tr class="bg-stone-50 text-stone-500 font-bold uppercase tracking-wider text-[10px] border-b border-stone-200">
+                                <th class="p-4">Details & Thrust</th>
+                                <th class="p-4">UoM</th>
+                                <th class="p-4">Weightage</th>
+                                <th class="p-4">Target Outcome</th>
                                 <th class="p-4 text-center manager-quarter-col hidden bg-stone-50 border-b border-stone-200">Logged Actual</th>
-                                <th class="p-4 text-center manager-quarter-col hidden bg-stone-50 border-b border-stone-200">Progress %</th>
+                                <th class="p-4 text-center manager-quarter-col hidden bg-stone-50 border-b border-stone-200">Calculated Score</th>
                                 <th class="p-4 text-center manager-quarter-col hidden bg-stone-50 border-b border-stone-200">Status</th>
-                                <th class="p-4 text-right border-b border-stone-200">Inline Override</th>
+                                <th class="p-4 text-right">Inline Controls</th>
                               </tr>
                             </thead>
                             <tbody id="managerReviewTable" class="divide-y divide-stone-100 font-medium text-stone-700">
-                              <!-- Managed dynamically -->
+                              <!-- Loaded dynamically -->
                             </tbody>
                           </table>
                         </div>
 
-                        <!-- Commentary check-in writeback board -->
-                        <div id="managerCommentaryArea" class="bg-stone-50 border border-stone-200 p-4 rounded-lg space-y-3 hidden">
+                        <!-- Structured check-in comments area -->
+                        <div id="managerCommentaryArea" class="bg-stone-50 border border-stone-200 p-5 rounded-2xl space-y-3 hidden">
                             <div class="flex items-center space-x-2 text-stone-600">
                                 <i data-lucide="file-signature" class="w-4.5 h-4.5 text-stone-400"></i>
-                                <h4 class="text-[9px] font-bold text-stone-500 uppercase tracking-widest">Log Structured Commentary Check-in</h4>
+                                <h4 class="text-[10px] font-bold text-stone-500 uppercase tracking-widest">Log Structured Review Commentary</h4>
                             </div>
-                            <textarea id="txtManagerComment" rows="3" class="w-full bg-white border border-stone-200 rounded p-3 text-stone-850 text-xs focus:outline-none focus:border-stone-400 focus:ring-1 focus:ring-stone-400" placeholder="Type quarterly performance guidance or support notes..."></textarea>
-                            <button id="btnSubmitComment" class="bg-brand-600 hover:bg-brand-700 text-white font-semibold text-[10px] px-4 py-2 rounded transition uppercase tracking-wider">Save Commentary Comment</button>
+                            <textarea id="txtManagerComment" rows="3" class="w-full bg-white border border-stone-200 rounded-xl p-3 text-stone-850 text-sm focus:outline-none focus:border-stone-400 focus:ring-1 focus:ring-stone-400" placeholder="Type quarterly comments, improvement plans or alignment feedback..."></textarea>
+                            <button id="btnSubmitComment" class="bg-brand-600 hover:bg-brand-700 text-white font-bold text-xs px-5 py-3 rounded-xl transition uppercase shadow-sm">Save Feedback Comment</button>
                         </div>
+                    </div>
+
+                    <!-- Add Subordinate Employee Form for L1 Managers (Relocated to bottom) -->
+                    <div class="bg-white border border-stone-200 p-5 rounded-2xl space-y-4 shadow-xs mt-6">
+                        <div class="flex items-center space-x-2 border-b border-stone-100 pb-3">
+                            <i data-lucide="user-plus" class="w-4.5 h-4.5 text-brand-600"></i>
+                            <h3 class="font-bold text-stone-850 text-xs uppercase tracking-wider">Add New Subordinate Employee</h3>
+                        </div>
+                        <form id="managerAddEmployeeForm" class="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs">
+                            <div>
+                                <label class="block text-[10px] font-bold text-stone-500 mb-1.5 uppercase">Full Name</label>
+                                <input type="text" id="mNewEmpName" placeholder="e.g. Rohan Mehta" class="w-full bg-stone-50 border border-stone-200 p-3 rounded-xl text-stone-850 focus:ring-1 focus:ring-brand-600 focus:outline-none" required>
+                            </div>
+                            <div>
+                                <label class="block text-[10px] font-bold text-stone-500 mb-1.5 uppercase">Email Address</label>
+                                <input type="email" id="mNewEmpEmail" placeholder="e.g. rohan.mehta@atomquest.co" class="w-full bg-stone-50 border border-stone-200 p-3 rounded-xl text-stone-850 focus:ring-1 focus:ring-brand-600 focus:outline-none" required>
+                            </div>
+                            <div class="flex items-end">
+                                <button type="submit" class="w-full bg-stone-900 hover:bg-stone-850 text-white font-bold py-3.5 rounded-xl text-xs uppercase transition tracking-wider">
+                                    Register Subordinate
+                                </button>
+                            </div>
+                        </form>
                     </div>
                 </section>
 
-                <!-- 3. HR CENTRAL ADMINISTRATION WORKSPACE -->
+                <!-- 3. ADMIN HR CENTRAL GOVERNANCE CONSOLE -->
+                <!-- -->
                 <section id="adminWorkspace" class="space-y-6 hidden">
-                    <div class="bg-white border border-stone-200 p-5 rounded-xl">
-                        <h2 class="text-xs font-bold text-stone-850 uppercase tracking-wider">HR Governance Dashboard</h2>
-                        <p class="text-xs text-stone-500 mt-1">Configure alignment phases, authorize lock overrides, broadcast operational KPIs, and monitor audit trails.</p>
+                    
+                    <!-- Friendly Helper Onboarding Guide for HR Admin -->
+                    <div class="bg-stone-900 text-white p-5 rounded-2xl flex flex-col md:flex-row justify-between items-start md:items-center gap-4 shadow-sm relative overflow-hidden">
+                        <div class="absolute right-4 top-0 opacity-10 pointer-events-none transform translate-y-2">
+                            <i data-lucide="shield" class="w-32 h-32 text-white"></i>
+                        </div>
+                        <div class="space-y-1 z-10">
+                            <h2 class="text-sm font-bold uppercase tracking-wider text-brand-500">HR Administrator Control Desk</h2>
+                            <p class="text-xs text-stone-300 max-w-xl leading-relaxed">
+                                Oversight & governance exceptions:
+                                <br>1. Push shared KPI metrics and assign organizational reporting lines.
+                                <br>2. Re-open locked sheets for employees when exemptions are requested.
+                                <br>3. Inspect diff metadata and monitor automated overdue escalations.
+                            </p>
+                        </div>
                     </div>
 
+                    <!-- Admin Distribution Doughnut Graph Visual -->
+                    <div class="bg-white border border-stone-200 p-5 rounded-2xl space-y-3 shadow-xs">
+                        <div class="flex items-center space-x-2 border-b border-stone-150 pb-2">
+                            <i data-lucide="donut-chart" class="w-4.5 h-4.5 text-brand-600"></i>
+                            <h3 class="text-[10px] font-bold text-stone-500 uppercase tracking-widest">Global Goal Sheets Status Distribution</h3>
+                        </div>
+                        <div class="relative w-full h-56 flex justify-center">
+                            <div class="w-80 h-full">
+                                <canvas id="adminStatusChart"></canvas>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Shared goals and configuration rules row -->
                     <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
                         
-                        <!-- Deploy Shared Departmental KPIs -->
-                        <div class="bg-white border border-stone-200 p-5 rounded-xl space-y-4">
+                        <!-- Deploy KPI board -->
+                        <div class="bg-white border border-stone-200 p-5 rounded-2xl space-y-4 shadow-xs">
                           <div class="flex items-center space-x-2 border-b border-stone-100 pb-3">
-                            <i data-lucide="megaphone" class="w-4.5 h-4.5 text-brand-600"></i>
-                            <h3 class="font-bold text-stone-850 text-xs uppercase tracking-wider">Broadcast Departmental KPI</h3>
+                            <i data-lucide="megaphone" class="w-4.5 h-4.5 text-brand-600 animate-pulse"></i>
+                            <h3 class="font-bold text-stone-850 text-xs uppercase tracking-wider">Broadcast focus KPIs</h3>
                           </div>
-                          <p class="text-[11px] text-stone-500">Deploy shared targets globally to all sheets. Title and target parameters are write-locked for employees.</p>
-                          <div class="space-y-2.5">
-                            <button id="btnPushSLA" class="w-full text-left bg-stone-50 hover:bg-stone-100/60 border border-stone-200 p-3 rounded transition text-[11px] flex flex-col space-y-1">
-                                <span class="font-bold text-stone-800 uppercase tracking-tight">🔒 Compliance: SOC2 / HIPAA Audit Verification</span>
-                                <span class="text-[10px] text-stone-500 font-mono">Target: 100% Compliance Checklist | Weight: 15%</span>
+                          <p class="text-xs text-stone-500 leading-relaxed">Deploys shared operational targets to all employee goal sheets immediately. Title and Target are read-only for recipients.</p>
+                          <div class="space-y-2">
+                            <button id="btnPushSLA" class="w-full text-left bg-stone-50 hover:bg-stone-100 border border-stone-200 p-4 rounded-xl transition text-xs flex flex-col space-y-1">
+                                <span class="font-bold text-stone-800 uppercase">🔒 SOC2 Security & HIPAA System Audit</span>
+                                <span class="text-xs text-stone-400 font-mono mt-1">Target: 100% Checklist compliance | Weight: 15%</span>
                             </button>
-                            <button id="btnPushTAT" class="w-full text-left bg-stone-50 hover:bg-stone-100/60 border border-stone-200 p-3 rounded transition text-[11px] flex flex-col space-y-1">
-                                <span class="font-bold text-stone-800 uppercase tracking-tight">⚡ Critical Ticket Resolution SLA</span>
-                                <span class="text-[10px] text-stone-500 font-mono">Target: Less than 4 hrs TAT | Weight: 15%</span>
+                            <button id="btnPushTAT" class="w-full text-left bg-stone-50 hover:bg-stone-100 border border-stone-200 p-4 rounded-xl transition text-xs flex flex-col space-y-1">
+                                <span class="font-bold text-stone-800 uppercase">⚡ Critical Ticket Response SLA</span>
+                                <span class="text-xs text-stone-400 font-mono mt-1">Target: MTTR &lt; 4 Hours | Weight: 15%</span>
                             </button>
                           </div>
                         </div>
 
-                        <!-- Direct Unlock Force Override Tool -->
-                        <div class="bg-white border border-stone-200 p-5 rounded-xl space-y-4">
+                        <!-- Force Unlock Overrides Exception panel -->
+                        <div class="bg-white border border-stone-200 p-5 rounded-2xl space-y-4 shadow-xs">
                             <div class="flex items-center space-x-2 border-b border-stone-100 pb-3">
                                 <i data-lucide="key" class="w-4.5 h-4.5 text-stone-500"></i>
-                                <h3 class="font-bold text-stone-850 text-xs uppercase tracking-wider">Exemption Lock Override</h3>
+                                <h3 class="font-bold text-stone-850 text-xs uppercase tracking-wider">Override Lock Exemption</h3>
                             </div>
-                            <form id="adminUnlockForm" class="space-y-3.5 text-xs text-stone-850">
+                            <form id="adminUnlockForm" class="space-y-4 text-xs text-stone-850">
                                 <div>
-                                    <label class="block text-[10px] font-bold text-stone-500 mb-1 uppercase tracking-wider">Select Employee Target</label>
-                                    <select id="unlockTargetUser" class="w-full bg-stone-50 border border-stone-200 p-2.5 rounded text-stone-850 font-mono focus:ring-1 focus:ring-stone-400 focus:outline-none cursor-pointer">
+                                    <label class="block text-[10px] font-bold text-stone-500 mb-1.5 uppercase tracking-wider">Select Target Employee Node</label>
+                                    <select id="unlockTargetUser" class="w-full bg-stone-50 border border-stone-200 p-3 rounded-xl text-stone-850 focus:ring-1 focus:ring-stone-400 focus:outline-none cursor-pointer">
                                         <!-- Loaded dynamically -->
                                     </select>
                                 </div>
                                 <div>
-                                    <label class="block text-[10px] font-bold text-stone-500 mb-1 uppercase tracking-wider">Override Justification Description</label>
-                                    <input type="text" id="unlockReason" placeholder="e.g. Realignment of team focus targets due to organizational reorg" class="w-full bg-stone-50 border border-stone-200 p-2.5 rounded text-stone-800 placeholder:text-stone-400 focus:ring-1 focus:ring-stone-400 focus:outline-none" required>
+                                    <label class="block text-[10px] font-bold text-stone-500 mb-1.5 uppercase tracking-wider">Override Audit Reason</label>
+                                    <input type="text" id="unlockReason" placeholder="e.g. Org structural change requiring target shifts" class="w-full bg-stone-50 border border-stone-200 p-3 rounded-xl text-stone-850 placeholder:text-stone-400 focus:ring-1 focus:ring-stone-400 focus:outline-none" required>
                                 </div>
-                                <button type="submit" class="w-full bg-brand-600 hover:bg-brand-700 text-white font-semibold py-2.5 rounded shadow-sm uppercase tracking-wider text-[11px] transition duration-200">
-                                    Force Unlock Sheet (Log Security Audit)
+                                <button type="submit" class="w-full bg-brand-600 hover:bg-brand-700 text-white font-bold py-3.5 rounded-xl shadow-md uppercase tracking-wider text-xs transition">
+                                    Force Unlock Sheet & Log Audit
                                 </button>
                             </form>
                         </div>
 
                     </div>
 
-                    <!-- Direct System Overdue Escalation dashboard -->
-                    <div class="bg-white border border-stone-200 p-5 rounded-xl space-y-4">
-                        <div class="flex items-center space-x-2 border-b border-stone-100 pb-3">
-                            <i data-lucide="alert-triangle" class="w-4.5 h-4.5 text-stone-500 animate-pulse"></i>
-                            <h3 class="font-bold text-stone-850 text-xs uppercase tracking-wider">Rule-Based Overdue Escalations</h3>
+                    <!-- Configurable Escalations System Rules & Active Trigger Scan -->
+                    <div class="bg-white border border-stone-200 p-5 rounded-2xl space-y-4 shadow-xs">
+                        <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 border-b border-stone-100 pb-3">
+                            <div class="flex items-center space-x-2">
+                                <i data-lucide="alert-triangle" class="w-4.5 h-4.5 text-brand-600"></i>
+                                <h3 class="font-bold text-stone-850 text-xs uppercase tracking-wider">Rule-Based Active Escalation Engine</h3>
+                            </div>
+                            <button id="btnScanEscalations" class="bg-stone-900 hover:bg-stone-800 text-white text-[10px] font-mono tracking-wider uppercase px-4 py-2.5 rounded-xl flex items-center gap-1.5 transition">
+                                <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+                                <span>Scan & Trigger Rules checks</span>
+                            </button>
                         </div>
-                        <div class="overflow-x-auto border border-stone-200 rounded-lg">
-                            <table class="w-full text-left text-xs border-collapse">
+                        
+                        <!-- Configure limits inputs -->
+                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs">
+                            <div>
+                                <label class="block text-[10px] font-bold text-stone-500 mb-1.5 uppercase">Goal submission deadline delay</label>
+                                <div class="flex items-center space-x-2">
+                                    <input type="number" id="inputSubDays" value="5" class="w-full bg-stone-50 border border-stone-200 rounded-lg p-2.5 text-stone-850 font-bold">
+                                    <span class="text-[10px] text-stone-400 font-mono">Days</span>
+                                </div>
+                            </div>
+                            <div>
+                                <label class="block text-[10px] font-bold text-stone-500 mb-1.5 uppercase">Manager approval window limit</label>
+                                <div class="flex items-center space-x-2">
+                                    <input type="number" id="inputAppDays" value="3" class="w-full bg-stone-50 border border-stone-200 rounded-lg p-2.5 text-stone-850 font-bold">
+                                    <span class="text-[10px] text-stone-400 font-mono">Days</span>
+                                </div>
+                            </div>
+                            <div>
+                                <label class="block text-[10px] font-bold text-stone-500 mb-1.5 uppercase">Check-In response deadline</label>
+                                <div class="flex items-center space-x-2">
+                                    <input type="number" id="inputCheckDays" value="7" class="w-full bg-stone-50 border border-stone-200 rounded-lg p-2.5 text-stone-850 font-bold">
+                                    <span class="text-[10px] text-stone-400 font-mono">Days</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Active Outstanding violations list -->
+                        <div class="overflow-x-auto border border-stone-200 rounded-xl">
+                            <table class="w-full text-left text-sm border-collapse">
                                 <thead>
-                                    <tr class="bg-stone-50 text-stone-500 font-semibold uppercase tracking-wider text-[10px]">
-                                        <th class="p-4 border-b border-stone-200">Employee</th>
-                                        <th class="p-4 border-b border-stone-200">Overdue Phase Details</th>
-                                        <th class="p-4 border-b border-stone-200">Escalation Level</th>
-                                        <th class="p-4 text-right border-b border-stone-200">Action State</th>
+                                    <tr class="bg-stone-50 text-stone-500 font-bold uppercase tracking-wider text-[10px] border-b border-stone-200">
+                                        <th class="p-4">Employee</th>
+                                        <th class="p-4">Violation Details</th>
+                                        <th class="p-4">Trigger Tier</th>
+                                        <th class="p-4">Timestamp</th>
+                                        <th class="p-4 text-right">Escalation Status</th>
                                     </tr>
                                 </thead>
                                 <tbody id="escalationsTable" class="divide-y divide-stone-100 font-semibold text-stone-700">
-                                    <!-- Populated dynamically -->
+                                    <!-- Loaded dynamically -->
                                 </tbody>
                             </table>
                         </div>
                     </div>
 
-                    <!-- Immutable Audits database tracker card -->
-                    <div class="bg-white border border-stone-200 p-5 rounded-xl space-y-4">
+                    <!-- Add New Employee Form for HR Admin (Relocated below Escalation Engine) -->
+                    <div class="bg-white border border-stone-200 p-5 rounded-2xl space-y-4 shadow-xs mt-6">
                         <div class="flex items-center space-x-2 border-b border-stone-100 pb-3">
-                            <i data-lucide="shield" class="w-4.5 h-4.5 text-stone-500"></i>
-                            <h3 class="font-bold text-stone-850 text-xs uppercase tracking-wider">Security Audit Trail</h3>
+                            <i data-lucide="user-plus" class="w-4.5 h-4.5 text-brand-600"></i>
+                            <h3 class="font-bold text-stone-850 text-xs uppercase tracking-wider">Add New Employee Profile</h3>
                         </div>
-                        <div id="auditLogList" class="space-y-3 max-h-64 overflow-y-auto pr-1">
-                            <!-- Populated dynamically -->
+                        <form id="adminAddEmployeeForm" class="grid grid-cols-1 sm:grid-cols-4 gap-4 text-xs">
+                            <div>
+                                <label class="block text-[10px] font-bold text-stone-500 mb-1.5 uppercase">Full Name</label>
+                                <input type="text" id="aNewEmpName" placeholder="e.g. Diya Sen" class="w-full bg-stone-50 border border-stone-200 p-3 rounded-xl text-stone-850 focus:ring-1 focus:ring-brand-600 focus:outline-none" required>
+                            </div>
+                            <div>
+                                <label class="block text-[10px] font-bold text-stone-500 mb-1.5 uppercase">Email Address</label>
+                                <input type="email" id="aNewEmpEmail" placeholder="e.g. diya.sen@atomquest.co" class="w-full bg-stone-50 border border-stone-200 p-3 rounded-xl text-stone-850 focus:ring-1 focus:ring-brand-600 focus:outline-none" required>
+                            </div>
+                            <div>
+                                <label class="block text-[10px] font-bold text-stone-500 mb-1.5 uppercase">Department</label>
+                                <select id="aNewEmpDept" class="w-full bg-stone-50 border border-stone-200 p-3 rounded-xl text-stone-850 focus:ring-1 focus:ring-brand-600 focus:outline-none">
+                                    <option value="Product Engineering">Product Engineering</option>
+                                    <option value="Infrastructure Engineering">Infrastructure Engineering</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block text-[10px] font-bold text-stone-500 mb-1.5 uppercase">Reporting Manager</label>
+                                <select id="aNewEmpManager" class="w-full bg-stone-50 border border-stone-200 p-3 rounded-xl text-stone-850 focus:ring-1 focus:ring-brand-600 focus:outline-none">
+                                    <option value="MGR001">Rajesh Iyer (Product Engineering)</option>
+                                    <option value="MGR002">Vikram Malhotra (Infrastructure Engineering)</option>
+                                </select>
+                            </div>
+                            <div class="sm:col-span-4 flex justify-end">
+                                <button type="submit" class="bg-stone-900 hover:bg-stone-850 text-white font-bold py-3 px-8 rounded-xl text-xs uppercase transition tracking-wider shadow-xs">
+                                    Add Employee Node
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+
+                    <!-- Structure Organization Directory Editor -->
+                    <div class="bg-white border border-stone-200 p-5 rounded-2xl space-y-4 shadow-xs">
+                        <div class="flex items-center space-x-2 border-b border-stone-100 pb-3">
+                            <i data-lucide="git-branch" class="w-4.5 h-4.5 text-stone-600"></i>
+                            <h3 class="font-bold text-stone-850 text-xs uppercase tracking-wider">Reporting Hierarchy Reassignments</h3>
+                        </div>
+                        <p class="text-xs text-stone-500 leading-relaxed">Reassign active reporting managers here. Nodes are instantly synced through database tables dynamically.</p>
+                        <form id="orgHierarchyForm" class="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs">
+                            <div>
+                                <label class="block text-[10px] font-bold text-stone-500 mb-1.5 uppercase">Select Employee Node</label>
+                                <select id="orgEmployee" class="w-full bg-stone-50 border border-stone-200 p-3 rounded-xl text-stone-850 cursor-pointer">
+                                    <!-- Loaded dynamically -->
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block text-[10px] font-bold text-stone-500 mb-1.5 uppercase">Reassign Reporting Manager</label>
+                                <select id="orgManager" class="w-full bg-stone-50 border border-stone-200 p-3 rounded-xl text-stone-850 cursor-pointer">
+                                    <option value="MGR001">Rajesh Iyer (Product Engineering)</option>
+                                    <option value="MGR002">Vikram Malhotra (Design & DevOps)</option>
+                                </select>
+                            </div>
+                            <div class="flex items-end">
+                                <button type="submit" class="w-full bg-stone-900 hover:bg-stone-800 text-white font-bold py-3.5 rounded-xl text-xs uppercase transition tracking-wider">
+                                    Save Hierarchy Mapping
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+
+                    <!-- Immutable Security Log tracking with Diff Viewer Modal triggers -->
+                    <div class="bg-white border border-stone-200 p-5 rounded-2xl space-y-4 shadow-xs">
+                        <div class="flex items-center space-x-2 border-b border-stone-100 pb-3">
+                            <i data-lucide="shield" class="w-4.5 h-4.5 text-stone-600"></i>
+                            <h3 class="font-bold text-stone-850 text-xs uppercase tracking-wider">Audit logs & Difference version inspector</h3>
+                        </div>
+                        <p class="text-xs text-stone-500 leading-relaxed">Click any audit trail with change history to visually inspect green/red differential metadata parameters.</p>
+                        <div id="auditLogList" class="space-y-3 max-h-60 overflow-y-auto pr-1">
+                            <!-- Loaded dynamically -->
                         </div>
                     </div>
                 </section>
 
-                <!-- 4. REAL-TIME METRICS & ANALYTICS WORKSPACE -->
+                <!-- 4. REAL-TIME DETAILED PERFORMANCE TRENDS & ANALYTICS -->
+                <!-- -->
                 <section id="analyticsWorkspace" class="space-y-6 hidden">
-                    <div class="bg-white border border-stone-200 p-5 rounded-xl">
-                        <h2 class="text-xs font-bold text-stone-850 uppercase tracking-wider">Performance Trends & Focus Analytics</h2>
-                        <p class="text-xs text-stone-500 mt-1">Goal distributions and aggregate completion funnels across departments.</p>
+                    <div class="bg-white border border-stone-200 p-5 rounded-2xl shadow-xs">
+                        <h2 class="text-xs font-bold text-stone-850 uppercase tracking-wider">Performance Trends & Focus Heatmaps</h2>
+                        <p class="text-xs text-stone-500 mt-1">Compare team metrics, monitor check-in response funnels, and assess progress.</p>
+                    </div>
+
+                    <!-- Integrated line-chart performance curves vector trends -->
+                    <div class="bg-white border border-stone-200 p-5 rounded-2xl space-y-3 shadow-xs">
+                        <div class="flex items-center space-x-2 border-b border-stone-150 pb-2">
+                            <i data-lucide="trending-up" class="w-4.5 h-4.5 text-brand-600"></i>
+                            <h3 class="text-[10px] font-bold text-stone-500 uppercase tracking-widest">QoQ Organizational Cumulative Progress curves</h3>
+                        </div>
+                        <div class="relative w-full h-64">
+                            <canvas id="qoqProgressLineChart"></canvas>
+                        </div>
                     </div>
 
                     <div class="grid grid-cols-1 md:grid-cols-2 gap-6 text-xs">
-                        <!-- Thrust area ratio metrics -->
-                        <div class="bg-white border border-stone-200 p-5 rounded-xl space-y-4">
+                        
+                        <!-- Goal Focus breakdowns -->
+                        <div class="bg-white border border-stone-200 p-5 rounded-2xl shadow-xs space-y-4">
                             <div class="flex items-center space-x-2 border-b border-stone-100 pb-3">
-                                <i data-lucide="pie-chart" class="w-4.5 h-4.5 text-stone-500"></i>
-                                <h3 class="font-bold text-stone-850 text-xs uppercase tracking-wider">Goal Focus Distributions</h3>
+                                <i data-lucide="pie-chart" class="w-4.5 h-4.5 text-brand-600"></i>
+                                <h3 class="font-bold text-stone-850 text-xs uppercase tracking-wider">Thrust Areas Goal Allocations</h3>
                             </div>
                             <div id="focusChartArea" class="space-y-3 font-semibold text-stone-600">
-                                <!-- Populated dynamically -->
+                                <!-- Loaded dynamically -->
                             </div>
                         </div>
 
-                        <!-- Funnels status completion -->
-                        <div class="bg-white border border-stone-200 p-5 rounded-xl space-y-4">
+                        <!-- Pipeline Status funnels -->
+                        <div class="bg-white border border-stone-200 p-5 rounded-2xl shadow-xs space-y-4">
                             <div class="flex items-center space-x-2 border-b border-stone-100 pb-3">
-                                <i data-lucide="bar-chart-2" class="w-4.5 h-4.5 text-stone-500"></i>
-                                <h3 class="font-bold text-stone-850 text-xs uppercase tracking-wider">Review Pipeline Funnels</h3>
+                                <i data-lucide="bar-chart-2" class="w-4.5 h-4.5 text-brand-600"></i>
+                                <h3 class="font-bold text-stone-850 text-xs uppercase tracking-wider">Goal Sheet Review Pipeline</h3>
                             </div>
                             <div class="grid grid-cols-3 gap-3 text-center">
-                                <div class="bg-stone-50 border border-stone-100 p-3 rounded-lg space-y-1">
-                                    <p class="text-[9px] text-stone-400 font-bold uppercase tracking-wider">Pending Review</p>
-                                    <p id="funnelPending" class="text-base font-bold text-stone-800 font-mono">0</p>
+                                <div class="bg-stone-50 border border-stone-100 p-4 rounded-xl space-y-1">
+                                    <p class="text-[9px] text-stone-400 font-bold uppercase">Pending Sign-off</p>
+                                    <p id="funnelPending" class="text-sm font-bold text-stone-800 font-mono">0</p>
                                 </div>
-                                <div class="bg-stone-50 border border-stone-100 p-3 rounded-lg space-y-1">
-                                    <p class="text-[9px] text-stone-400 font-bold uppercase tracking-wider">Approved & Locked</p>
-                                    <p id="funnelApproved" class="text-base font-bold text-stone-800 font-mono">0</p>
+                                <div class="bg-stone-50 border border-stone-100 p-4 rounded-xl space-y-1">
+                                    <p class="text-[9px] text-stone-400 font-bold uppercase">Approved sheets</p>
+                                    <p id="funnelApproved" class="text-sm font-bold text-stone-800 font-mono">0</p>
                                 </div>
-                                <div class="bg-stone-50 border border-stone-100 p-3 rounded-lg space-y-1">
-                                    <p class="text-[9px] text-stone-400 font-bold uppercase tracking-wider">Total Goals</p>
-                                    <p id="funnelTotal" class="text-base font-bold text-stone-800 font-mono">0</p>
+                                <div class="bg-stone-50 border border-stone-100 p-4 rounded-xl space-y-1">
+                                    <p class="text-[9px] text-stone-400 font-bold uppercase font-sans">Registered KPI Metrics</p>
+                                    <p id="funnelTotal" class="text-sm font-bold text-stone-800 font-mono">0</p>
                                 </div>
                             </div>
-                            <p class="text-[10px] text-stone-400 text-center italic">Compliance tracking is automatically processed based on mathematical scoring formulas.</p>
+                            <p class="text-[10px] text-stone-400 italic leading-relaxed text-center mt-3">Evaluation scores automatically map through numerical metrics check rules.</p>
                         </div>
+
+                        <!-- Active QoQ review heatmaps matrices -->
+                        <div class="bg-white border border-stone-200 p-5 rounded-2xl space-y-4 md:col-span-2 shadow-xs">
+                            <div class="flex items-center space-x-2 border-b border-stone-100 pb-3">
+                                <i data-lucide="grid" class="w-4.5 h-4.5 text-stone-600"></i>
+                                <h3 class="font-bold text-stone-850 text-xs uppercase tracking-wider">Quarterly (QoQ) Check-in Completion Heatmap Grid</h3>
+                            </div>
+                            <div class="overflow-x-auto">
+                                <table class="w-full text-left border-collapse text-xs font-medium text-stone-700">
+                                    <thead>
+                                        <tr class="bg-stone-50 text-stone-400 font-bold uppercase tracking-wider text-[9px] border-b border-stone-100">
+                                            <th class="p-3">Subordinate Employee</th>
+                                            <th class="p-3 text-center">Phase 1 Draft Target</th>
+                                            <th class="p-3 text-center">Q1 July Progress</th>
+                                            <th class="p-3 text-center">Q2 Oct Progress</th>
+                                            <th class="p-3 text-center">Q3 Jan Progress</th>
+                                            <th class="p-3 text-center">Q4 Annual Sign-off</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="heatmapTableBody" class="divide-y divide-stone-100">
+                                        <!-- Loaded dynamically -->
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+
+                        <!-- L1 Managers review effectiveness comparisons -->
+                        <div class="bg-white border border-stone-200 p-5 rounded-2xl space-y-4 md:col-span-2 shadow-xs">
+                            <div class="flex items-center space-x-2 border-b border-stone-100 pb-3">
+                                <i data-lucide="users" class="w-4.5 h-4.5 text-stone-600"></i>
+                                <h3 class="font-bold text-stone-850 text-xs uppercase tracking-wider">L1 Manager Review Sign-Off & Check-In Completion Rates</h3>
+                            </div>
+                            <div id="managerEffectivenessArea" class="space-y-4">
+                                <!-- Loaded dynamically -->
+                            </div>
+                        </div>
+
                     </div>
                 </section>
 
@@ -576,20 +1108,65 @@
 
         </main>
 
-        <!-- Page Footer -->
-        <footer class="bg-white border-t border-stone-200/80 text-stone-400 text-[10px] py-4 px-6 text-center mt-auto font-mono">
-            <p>© 2026 GoalLedger. Highly Optimized for Corporate Governance Compliance & Client-Server Performance Auditing.</p>
+        <!-- Footer -->
+        <footer class="bg-white border-t border-stone-200 text-stone-400 text-xs py-5 px-6 text-center mt-auto font-mono">
+            <p>© 2026 GoalLedger Governance Portal. Highly Optimized for Compliance & System Performance Auditing.</p>
         </footer>
     </div>
 
+    <!-- Micro Metadata Parameter Differences Display Overlay Cards -->
+    <div id="diffViewerModal" class="fixed inset-0 bg-stone-900/40 backdrop-blur-xs flex items-center justify-center z-50 p-4 hidden">
+        <div class="bg-white border border-stone-200 rounded-2xl shadow-2xl p-6 sm:p-8 max-w-lg w-full space-y-5">
+            <h3 class="text-sm font-bold uppercase tracking-wider text-stone-500">Security Audit Version Diff</h3>
+            <div class="bg-stone-50 p-4 rounded-xl font-mono text-xs space-y-3">
+                <div>
+                    <span class="text-[10px] text-stone-400 uppercase font-sans font-bold block mb-1">Action Logged</span>
+                    <p id="diffModalActionName" class="text-stone-850 font-bold leading-relaxed"></p>
+                </div>
+                <div class="grid grid-cols-2 gap-4 border-t border-stone-150 pt-3">
+                    <div class="bg-rose-50 border border-rose-100 p-3.5 rounded-xl text-rose-800">
+                        <span class="text-[9px] text-rose-500 font-sans font-bold block mb-1">PREVIOUS VALUE</span>
+                        <p id="diffModalOldValue" class="whitespace-pre-wrap break-all leading-relaxed font-semibold">-</p>
+                    </div>
+                    <div class="bg-emerald-50 border border-emerald-100 p-3.5 rounded-xl text-emerald-800">
+                        <span class="text-[9px] text-emerald-500 font-sans font-bold block mb-1">MODIFIED VALUE</span>
+                        <p id="diffModalNewValue" class="whitespace-pre-wrap break-all leading-relaxed font-semibold">-</p>
+                    </div>
+                </div>
+            </div>
+            <div class="flex justify-end pt-2">
+                <button onclick="document.getElementById('diffViewerModal').classList.add('hidden')" class="bg-stone-900 hover:bg-stone-800 text-white text-xs font-bold px-5 py-3 rounded-xl transition">Close Diff Inspector</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- -->
     <script>
-        /* Central local state references */
         let activeUser = null;
         let currentCycle = 'GOAL_SETTING';
         let selectedManagerSubordinateId = 'EMP001';
         let localEmployees = [];
 
-        /* Modular visual toast alert notifier */
+        // Dynamic Chart references for canvas updates
+        let teamPerformanceChartInstance = null;
+        let adminStatusChartInstance = null;
+        let qoqProgressLineChartInstance = null;
+
+        // Custom Navigation Helper Functions to prevent UI breaks
+        window.navigateToLanding = function() {
+            document.getElementById('landingScreen').classList.remove('hidden');
+            document.getElementById('loginScreen').classList.add('hidden');
+            document.getElementById('appScreen').classList.add('hidden');
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        window.navigateToLogin = function() {
+            document.getElementById('landingScreen').classList.add('hidden');
+            document.getElementById('loginScreen').classList.remove('hidden');
+            document.getElementById('appScreen').classList.add('hidden');
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
         function triggerToast(title, text, status = 'success') {
             const toast = document.getElementById('alertBox');
             const alertTitle = document.getElementById('alertTitle');
@@ -599,12 +1176,12 @@
             alertTitle.innerText = title;
             alertMsg.innerText = text;
 
-            iconBox.className = `p-1 rounded ${status === 'success' ? 'bg-amber-50 text-amber-800' : 'bg-rose-50 text-rose-800'}`;
+            iconBox.className = `p-1.5 rounded-lg ${status === 'success' ? 'bg-amber-50 text-amber-800' : 'bg-rose-50 text-rose-855'}`;
             iconBox.innerHTML = status === 'success' 
                 ? '<i data-lucide="check" class="w-4 h-4"></i>' 
                 : '<i data-lucide="alert-circle" class="w-4 h-4"></i>';
 
-            toast.className = `fixed bottom-6 right-6 z-50 flex items-center space-x-3 bg-white border border-stone-200/80 text-stone-850 px-5 py-4 rounded-xl shadow-lg border-l-4 ${status === 'success' ? 'border-l-brand-600' : 'border-l-rose-600'}`;
+            toast.className = `fixed bottom-6 right-6 z-50 flex items-center space-x-4 bg-white border border-stone-200 text-stone-850 px-6 py-5 rounded-2xl shadow-xl border-l-4 ${status === 'success' ? 'border-l-brand-600' : 'border-l-rose-600'}`;
             toast.classList.remove('hidden');
 
             if (window.lucide) window.lucide.createIcons();
@@ -614,7 +1191,6 @@
             }, 4500);
         }
 
-        /* Inline overlay confirmation model dialog */
         function triggerConfirm(title, message, onOk) {
             const modal = document.getElementById('confirmModal');
             document.getElementById('confirmTitle').innerText = title;
@@ -634,7 +1210,6 @@
             };
         }
 
-        /* Computed scored formulas engine */
         function calculateProgressScore(uom, target, actual) {
             if (actual === undefined || actual === null || actual === '') return 0;
 
@@ -670,20 +1245,65 @@
             return 0;
         }
 
-        /* Boot loader actions load */
+        function getLinearBenchmarkPaceText(uom, target, actualValue) {
+            if (uom === 'Zero-Based' || uom === 'Timeline') return '';
+            
+            const quarterlyTargetWeight = {
+                'Q1': 0.25,
+                'Q2': 0.50,
+                'Q3': 0.75,
+                'Q4': 1.00
+            };
+
+            const benchmarkRatio = quarterlyTargetWeight[currentCycle];
+            if (!benchmarkRatio) return '';
+
+            const targetNum = parseFloat(target);
+            const actualNum = parseFloat(actualValue);
+            if (isNaN(targetNum) || isNaN(actualNum)) return '';
+
+            const expectedValue = targetNum * benchmarkRatio;
+            
+            if (uom === 'Numeric (Min)' || uom === 'Percent (Min)') {
+                if (actualNum >= expectedValue) {
+                    return `<span class="text-[10px] text-emerald-700 font-bold block mt-1.5 leading-none font-sans">✓ On Pace (Benchmark: >= ${expectedValue})</span>`;
+                } else {
+                    return `<span class="text-[10px] text-rose-600 font-bold block mt-1.5 leading-none font-sans">⚠ Behind Pace (Expected: >= ${expectedValue})</span>`;
+                }
+            } else {
+                const inverseBenchmark = targetNum / benchmarkRatio;
+                if (actualNum <= inverseBenchmark) {
+                    return `<span class="text-[10px] text-emerald-700 font-bold block mt-1.5 leading-none font-sans">✓ On Pace (Benchmark: <= ${inverseBenchmark.toFixed(1)})</span>`;
+                } else {
+                    return `<span class="text-[10px] text-rose-600 font-bold block mt-1.5 leading-none font-sans">⚠ Behind Pace (Expected: <= ${inverseBenchmark.toFixed(1)})</span>`;
+                }
+            }
+        }
+
+        window.quickFillAndLogin = function(email) {
+            document.getElementById('loginEmail').value = email;
+            document.getElementById('loginPassword').value = 'password123';
+            document.getElementById('loginForm').dispatchEvent(new Event('submit'));
+        }
+
+        /* */
         window.onload = async function() {
+            await fetchSystemInitialState();
+            bindDynamicDashboardActions();
+            processHashDeepLinks();
+            navigateToLanding(); 
+        }
+
+        async function fetchSystemInitialState() {
             try {
                 const res = await fetch('/api/employees');
                 localEmployees = await res.json();
             } catch (err) {
-                console.error("Express backend server REST initialization issues", err);
+                console.error("Express API initialization failed", err);
             }
-
-            bindActions();
         }
 
-        /* Bind interface events triggers */
-        function bindActions() {
+        function bindDynamicDashboardActions() {
             document.getElementById('loginForm').onsubmit = async (e) => {
                 e.preventDefault();
                 const email = document.getElementById('loginEmail').value.trim();
@@ -698,47 +1318,162 @@
 
                     if (!res.ok) {
                         const err = await res.json();
-                        triggerToast("Authentication Failed", err.error || "Verify credential parameters.", "error");
+                        triggerToast("Authentication Failed", err.error || "Verify password parameters.", "error");
                         return;
                     }
 
                     const data = await res.json();
                     activeUser = data.user;
 
+                    document.getElementById('landingScreen').classList.add('hidden');
                     document.getElementById('loginScreen').classList.add('hidden');
                     document.getElementById('appScreen').classList.remove('hidden');
                     document.getElementById('userBadge').innerText = `${activeUser.name} (${activeUser.role})`;
 
-                    triggerToast("Access Authorized", `Verified user parameters: ${activeUser.name}.`);
-                    setupWorkspaceNavigation();
+                    triggerToast("Access Authorized", `Welcome, ${activeUser.name}.`);
+                    setupModularNavigation();
                     renderActiveWorkspace();
                 } catch (err) {
-                    triggerToast("Server Connection Refused", "Verify that local backend server.js is booted.", "error");
+                    triggerToast("Server Connection Refused", "Express API server must be active.", "error");
+                }
+            };
+
+            // Handle Manager Adding Subordinate
+            document.getElementById('managerAddEmployeeForm').onsubmit = async (e) => {
+                e.preventDefault();
+                const name = document.getElementById('mNewEmpName').value.trim();
+                const email = document.getElementById('mNewEmpEmail').value.trim();
+                const department = activeUser.department; 
+                const managerId = activeUser.id; 
+
+                try {
+                    const res = await fetch('/api/admin/add-employee', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ name, email, role: 'Employee', department, managerId })
+                    });
+
+                    if (res.ok) {
+                        const data = await res.json();
+                        localEmployees = data.employees;
+                        triggerToast("Employee Registered", `Successfully registered ${name} to your reporting line.`);
+                        document.getElementById('managerAddEmployeeForm').reset();
+                        renderActiveWorkspace();
+                    } else {
+                        const err = await res.json();
+                        triggerToast("Registration Failed", err.error, "error");
+                    }
+                } catch (err) {
+                    console.error(err);
+                }
+            };
+
+            // Handle Admin Adding Employee
+            document.getElementById('adminAddEmployeeForm').onsubmit = async (e) => {
+                e.preventDefault();
+                const name = document.getElementById('aNewEmpName').value.trim();
+                const email = document.getElementById('aNewEmpEmail').value.trim();
+                const department = document.getElementById('aNewEmpDept').value;
+                const managerId = document.getElementById('aNewEmpManager').value;
+
+                try {
+                    const res = await fetch('/api/admin/add-employee', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ name, email, role: 'Employee', department, managerId })
+                    });
+
+                    if (res.ok) {
+                        const data = await res.json();
+                        localEmployees = data.employees;
+                        triggerToast("Employee Node Created", `Successfully registered ${name} in ${department}.`);
+                        document.getElementById('adminAddEmployeeForm').reset();
+                        renderActiveWorkspace();
+                    } else {
+                        const err = await res.json();
+                        triggerToast("Registration Failed", err.error, "error");
+                    }
+                } catch (err) {
+                    console.error(err);
                 }
             };
 
             document.getElementById('btnLogout').onclick = () => {
                 activeUser = null;
                 document.getElementById('appScreen').classList.add('hidden');
-                document.getElementById('loginScreen').classList.remove('hidden');
+                document.getElementById('loginScreen').classList.add('hidden');
+                document.getElementById('landingScreen').classList.remove('hidden');
                 document.getElementById('loginEmail').value = '';
                 document.getElementById('loginPassword').value = '';
-                triggerToast("Session Closed", "Successfully logged out from Goalledger.");
+                triggerToast("Session Closed", "Successfully logged out from GoalLedger.");
             };
 
             document.getElementById('simCycle').onchange = (e) => {
                 currentCycle = e.target.value;
-                triggerToast("Cycle Stage Changed", `Viewing workspace metrics for: ${currentCycle}`);
+                triggerToast("Cycle Stage Changed", `Viewing parameters for cycle: ${currentCycle}`);
                 renderActiveWorkspace();
+            };
+
+            document.getElementById('goalTitle').oninput = (e) => {
+                const title = e.target.value.toLowerCase().trim();
+                const actionableVerbs = ['reduce', 'increase', 'improve', 'expand', 'minimize', 'launch', 'deliver', 'achieve', 'optimize', 'implement', 'automate'];
+                const hasVerb = actionableVerbs.some(v => title.includes(v));
+                const warn = document.getElementById('inlineTitleWarning');
+                if (title && !hasVerb) {
+                    warn.classList.remove('hidden');
+                } else {
+                    warn.classList.add('hidden');
+                }
+            };
+
+            document.getElementById('goalWeightage').oninput = (e) => {
+                const weight = parseInt(e.target.value, 10);
+                const warn = document.getElementById('inlineWeightageWarning');
+                if (!isNaN(weight) && weight < 10) {
+                    warn.classList.remove('hidden');
+                } else {
+                    warn.classList.add('hidden');
+                }
+            };
+
+            document.getElementById('btnAICopilot').onclick = async () => {
+                const title = document.getElementById('goalTitle').value.trim();
+                const desc = document.getElementById('goalDesc').value.trim();
+                const target = document.getElementById('goalTarget').value.trim();
+                const uom = document.getElementById('goalUOM').value;
+
+                if (!title) {
+                    triggerToast("Input Validation", "Please enter a Goal Title before running the SMART evaluation.", "error");
+                    return;
+                }
+
+                try {
+                    const res = await fetch('/api/ai/evaluate-goal', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ title, desc, target, uom })
+                    });
+                    const data = await res.json();
+
+                    document.getElementById('aiCopilotResponse').classList.remove('hidden');
+                    document.getElementById('aiFeedbackScore').innerText = `SMART SCORE: ${data.score}/100`;
+                    
+                    const list = document.getElementById('aiFeedbackList');
+                    list.innerHTML = '';
+                    data.feedback.forEach(item => {
+                        list.innerHTML += `<p>${item}</p>`;
+                    });
+                } catch (err) {
+                    console.error("AI Evaluation server issue", err);
+                }
             };
 
             document.getElementById('addGoalForm').onsubmit = handleAddGoalSubmit;
 
-            // Administrative action pushes
             document.getElementById('btnPushSLA').onclick = () => broadcastCorporateSLA({
                 thrustArea: 'Security & Compliance',
-                title: 'Compliance Checklist Audit Alignment',
-                desc: 'All system boundaries must conform strictly to standard SOC2 criteria.',
+                title: 'Compliance: SOC2 & HIPAA Audits',
+                desc: 'All engineering parameters must conform directly to standard HIPAA checklist policies.',
                 uom: 'Percent (Min)',
                 target: '100',
                 weightage: 15
@@ -746,8 +1481,8 @@
 
             document.getElementById('btnPushTAT').onclick = () => broadcastCorporateSLA({
                 thrustArea: 'Customer Experience',
-                title: 'Technical Ticket Support Resolution SLA',
-                desc: 'Review and resolve priority support items within designated thresholds.',
+                title: 'Critical Ticket Support Resolution SLA',
+                desc: 'Priority support issues must stay below standard resolution timeframes.',
                 uom: 'Numeric (Max)',
                 target: '4',
                 weightage: 15
@@ -755,10 +1490,45 @@
 
             document.getElementById('adminUnlockForm').onsubmit = handleExceptionUnlock;
             document.getElementById('btnCSV').onclick = downloadPerformanceCSV;
+
+            document.getElementById('orgHierarchyForm').onsubmit = handleOrgHierarchyChange;
+            document.getElementById('btnScanEscalations').onclick = scanRulesAndTriggerEscalations;
         }
 
-        /* Configuration nav routes */
-        function setupWorkspaceNavigation() {
+        /* */
+        function processHashDeepLinks() {
+            window.addEventListener('hashchange', () => {
+                const hash = window.location.hash;
+                if (hash.startsWith('#managerWorkspace')) {
+                    const params = new URLSearchParams(hash.split('?')[1]);
+                    const targetEmp = params.get('empId');
+                    if (targetEmp && activeUser && activeUser.role === 'Manager') {
+                        selectedManagerSubordinateId = targetEmp;
+                        
+                        document.getElementById('simCycle').value = 'GOAL_SETTING';
+                        currentCycle = 'GOAL_SETTING';
+                        
+                        const navButtons = document.getElementById('sidebarNavigation').children;
+                        Array.from(navButtons).forEach(b => {
+                            if (b.innerText.includes('Manager Review')) {
+                                b.className = "w-full text-left flex items-center space-x-3 px-3.5 py-3 rounded-xl text-xs font-bold bg-brand-50 text-brand-900 border border-brand-200 transition";
+                            } else {
+                                b.className = "w-full text-left flex items-center space-x-3 px-3.5 py-3 rounded-xl text-xs font-bold text-stone-500 hover:text-stone-800 hover:bg-stone-50 transition";
+                            }
+                        });
+
+                        document.getElementById('employeeWorkspace').classList.add('hidden');
+                        document.getElementById('managerWorkspace').classList.remove('hidden');
+                        document.getElementById('adminWorkspace').classList.add('hidden');
+                        document.getElementById('analyticsWorkspace').classList.add('hidden');
+
+                        renderActiveWorkspace();
+                    }
+                }
+            });
+        }
+
+        function setupModularNavigation() {
             const sidebar = document.getElementById('sidebarNavigation');
             sidebar.innerHTML = '';
 
@@ -768,19 +1538,19 @@
             } else if (activeUser.role === 'Manager') {
                 routes.push({ id: 'mgr_ws', name: 'Manager Review Hub', icon: 'users', viewId: 'managerWorkspace' });
             } else if (activeUser.role === 'Admin') {
-                routes.push({ id: 'adm_ws', name: 'HR Cycle Management', icon: 'shield', viewId: 'adminWorkspace' });
+                routes.push({ id: 'adm_ws', name: 'HR Control Center', icon: 'shield', viewId: 'adminWorkspace' });
             }
 
-            routes.push({ id: 'any_chart', name: 'Metrics & Dashboards', icon: 'pie-chart', viewId: 'analyticsWorkspace' });
+            routes.push({ id: 'any_chart', name: 'Metrics & Heatmaps', icon: 'pie-chart', viewId: 'analyticsWorkspace' });
 
             routes.forEach((route, idx) => {
                 const button = document.createElement('button');
-                button.className = `w-full text-left flex items-center space-x-3 px-3.5 py-2.5 rounded-lg text-xs font-semibold transition ${idx === 0 ? 'bg-brand-50 text-brand-900 border border-brand-200' : 'text-stone-500 hover:text-stone-800 hover:bg-stone-50'}`;
+                button.className = `w-full text-left flex items-center space-x-3 px-3.5 py-3 rounded-xl text-xs font-bold transition ${idx === 0 ? 'bg-brand-50 text-brand-900 border border-brand-200' : 'text-stone-500 hover:text-stone-800 hover:bg-stone-50'}`;
                 button.innerHTML = `<i data-lucide="${route.icon}" class="w-4 h-4"></i><span>${route.name}</span>`;
                 
                 button.onclick = () => {
-                    Array.from(sidebar.children).forEach(b => b.className = "w-full text-left flex items-center space-x-3 px-3.5 py-2.5 rounded-lg text-xs font-semibold text-stone-500 hover:text-stone-800 hover:bg-stone-50 transition");
-                    button.className = "w-full text-left flex items-center space-x-3 px-3.5 py-2.5 rounded-lg text-xs font-semibold bg-brand-50 text-brand-900 border border-brand-200 transition";
+                    Array.from(sidebar.children).forEach(b => b.className = "w-full text-left flex items-center space-x-3 px-3.5 py-3 rounded-xl text-xs font-bold text-stone-500 hover:text-stone-800 hover:bg-stone-50 transition");
+                    button.className = "w-full text-left flex items-center space-x-3 px-3.5 py-3 rounded-xl text-xs font-bold bg-brand-50 text-brand-900 border border-brand-200 transition";
                     
                     document.getElementById('employeeWorkspace').classList.add('hidden');
                     document.getElementById('managerWorkspace').classList.add('hidden');
@@ -788,6 +1558,10 @@
                     document.getElementById('analyticsWorkspace').classList.add('hidden');
                     
                     document.getElementById(route.viewId).classList.remove('hidden');
+
+                    if (route.viewId === 'analyticsWorkspace') {
+                        renderQoQProgressTrendsLineChart();
+                    }
                 };
 
                 sidebar.appendChild(button);
@@ -802,9 +1576,9 @@
             if (window.lucide) window.lucide.createIcons();
         }
 
-        /* Active workspace loader */
         async function renderActiveWorkspace() {
             renderGlobalGauge();
+            renderSimulatedCommunicationFeeds();
 
             if (activeUser.role === 'Employee') {
                 renderEmployeePortal();
@@ -815,7 +1589,84 @@
             }
         }
 
-        /* Employee parameters deck */
+        /* */
+        async function renderSimulatedCommunicationFeeds() {
+            try {
+                const res = await fetch('/api/admin/notifications');
+                const queue = await res.json();
+                const feed = document.getElementById('teamsNotificationFeed');
+                feed.innerHTML = '';
+
+                if (queue.length === 0) {
+                    feed.innerHTML = `<p class="text-xs text-stone-400 italic font-medium">No webhook cards posted.</p>`;
+                } else {
+                    queue.forEach(card => {
+                        feed.innerHTML += `
+                            <div class="bg-stone-50 border border-stone-200 p-4 rounded-xl text-xs space-y-2.5 shadow-xs">
+                                <div class="flex justify-between items-center text-stone-400 font-mono text-[10px]">
+                                    <span>${card.timestamp}</span>
+                                    <span class="font-bold text-stone-700">${card.actorName || 'System'}</span>
+                                </div>
+                                <h4 class="font-bold text-stone-800 leading-snug">${card.title}</h4>
+                                <p class="text-stone-500 leading-relaxed font-medium">${card.details}</p>
+                                <button onclick="triggerSimulatedDeepLink('${card.deepLink}', '${card.recipient}')" class="text-brand-700 hover:text-brand-900 font-bold tracking-tight uppercase flex items-center gap-1.5 text-[11px]">
+                                    <span>Open Sheet Action</span>
+                                    <i data-lucide="chevron-right" class="w-3.5 h-3.5"></i>
+                                </button>
+                            </div>
+                        `;
+                    });
+                }
+
+                const emailRes = await fetch('/api/admin/emails');
+                const emails = await emailRes.json();
+                const emailFeed = document.getElementById('emailLogFeed');
+                emailFeed.innerHTML = '';
+
+                if (emails.length === 0) {
+                    emailFeed.innerHTML = `<p class="text-xs text-stone-500 italic font-medium">No email logs queued.</p>`;
+                } else {
+                    emails.forEach(mail => {
+                        emailFeed.innerHTML += `
+                            <div class="border-b border-stone-800 pb-3 space-y-1.5 leading-relaxed font-medium text-stone-400">
+                                <div class="flex justify-between text-stone-500 font-mono text-[10px]">
+                                    <span>To: ${mail.to}</span>
+                                    <span>${mail.timestamp}</span>
+                                </div>
+                                <p class="font-bold text-stone-200">${mail.subject}</p>
+                                <p class="text-stone-400 font-light truncate">${mail.body}</p>
+                            </div>
+                        `;
+                    });
+                }
+
+            } catch (err) {
+                console.error(err);
+            }
+        }
+
+        window.triggerSimulatedDeepLink = async function(deepLink, recipientName) {
+            let targetUserObj = null;
+            if (recipientName.includes('Manager')) {
+                const subordinateEmpId = deepLink.split('empId=')[1];
+                const subordinateObj = localEmployees.find(e => e.id === subordinateEmpId);
+                targetUserObj = localEmployees.find(e => e.id === subordinateObj.managerId);
+            } else if (recipientName.includes('HR') || recipientName.includes('Admin')) {
+                targetUserObj = localEmployees.find(e => e.id === 'ADM001');
+            }
+
+            if (targetUserObj) {
+                activeUser = targetUserObj;
+                document.getElementById('userBadge').innerText = `${activeUser.name} (${activeUser.role})`;
+                triggerToast("Context Bypassed", `Simulating context switch as: ${activeUser.name}`);
+                
+                setupModularNavigation();
+                
+                window.location.hash = deepLink;
+                window.dispatchEvent(new HashChangeEvent('hashchange'));
+            }
+        }
+
         async function renderEmployeePortal() {
             const res = await fetch(`/api/goalsheet/${activeUser.id}`);
             const sheet = await res.json();
@@ -825,14 +1676,13 @@
             document.getElementById('ruleGoalCount').innerText = `${sheet.goals.length} / 8 goals max`;
             const totalWeightEl = document.getElementById('ruleTotalWeight');
             totalWeightEl.innerText = `${totalWeight}% / 100% required`;
-            totalWeightEl.className = `text-xs font-bold font-mono mt-0.5 ${totalWeight === 100 ? 'text-brand-600' : 'text-stone-500'}`;
+            totalWeightEl.className = `text-sm font-bold font-mono mt-0.5 ${totalWeight === 100 ? 'text-brand-600' : 'text-stone-500'}`;
 
             const barContainer = document.getElementById('weightageBarContainer');
             const summaryText = document.getElementById('weightSummaryText');
             barContainer.innerHTML = '';
             summaryText.innerText = `${totalWeight}% Assigned`;
 
-            // Refined organic visual styling palette
             const palette = ['bg-amber-500', 'bg-brand-600', 'bg-stone-500', 'bg-stone-400', 'bg-amber-600', 'bg-amber-700', 'bg-stone-600', 'bg-stone-300'];
             sheet.goals.forEach((goal, i) => {
                 const bar = document.createElement('div');
@@ -849,17 +1699,24 @@
 
             const statusPill = document.getElementById('sheetStatusPill');
             if (sheet.status === 'APPROVED') {
-                statusPill.innerHTML = `<span class="bg-amber-50 text-brand-700 border border-brand-200 px-3 py-1 rounded flex items-center gap-1.5"><i data-lucide="lock" class="w-3.5 h-3.5"></i> APPROVED & LOCKED</span>`;
+                statusPill.innerHTML = `<span class="bg-amber-50 text-brand-700 border border-brand-200 px-4 py-2 rounded-xl flex items-center gap-2"><i data-lucide="lock" class="w-4 h-4"></i> APPROVED & LOCKED</span>`;
             } else if (sheet.status === 'PENDING_APPROVAL') {
-                statusPill.innerHTML = `<span class="bg-stone-100 text-stone-700 border border-stone-200 px-3 py-1 rounded flex items-center gap-1.5"><i data-lucide="clock" class="w-3.5 h-3.5 text-stone-500"></i> PENDING APPROVAL</span>`;
+                statusPill.innerHTML = `<span class="bg-stone-100 text-stone-700 border border-stone-200 px-4 py-2 rounded-xl flex items-center gap-2"><i data-lucide="clock" class="w-4 h-4 text-stone-500"></i> PENDING APPROVAL</span>`;
             } else if (sheet.status === 'REWORK') {
-                statusPill.innerHTML = `<span class="bg-rose-50 text-rose-700 border border-rose-100 px-3 py-1 rounded flex items-center gap-1.5"><i data-lucide="alert-triangle" class="w-3.5 h-3.5 text-rose-500"></i> REWORK REQUESTED</span>`;
+                statusPill.innerHTML = `<span class="bg-rose-50 text-rose-700 border border-rose-100 px-4 py-2 rounded-xl flex items-center gap-2"><i data-lucide="alert-triangle" class="w-4 h-4 text-rose-500"></i> REWORK REQUESTED</span>`;
             } else {
-                statusPill.innerHTML = `<span class="bg-stone-50 text-stone-600 border border-stone-200 px-3 py-1 rounded flex items-center gap-1.5"><i data-lucide="unlock" class="w-3.5 h-3.5 text-stone-400"></i> OPEN DRAFT</span>`;
+                statusPill.innerHTML = `<span class="bg-stone-50 text-stone-600 border border-stone-200 px-4 py-2 rounded-xl flex items-center gap-2"><i data-lucide="unlock" class="w-4 h-4 text-stone-400"></i> OPEN DRAFT</span>`;
             }
 
             const draftingBox = document.getElementById('goalDraftingForm');
             const submitBtn = document.getElementById('btnSubmitSheet');
+
+            const warningBanner = document.getElementById('draftLimitWarningBanner');
+            if (sheet.goals.length > 0 && totalWeight !== 100 && currentCycle === 'GOAL_SETTING') {
+                warningBanner.classList.remove('hidden');
+            } else {
+                warningBanner.classList.add('hidden');
+            }
 
             if ((sheet.status === 'DRAFT' || sheet.status === 'REWORK') && currentCycle === 'GOAL_SETTING') {
                 draftingBox.classList.remove('hidden');
@@ -875,8 +1732,9 @@
             const tbody = document.getElementById('employeeGoalTable');
             tbody.innerHTML = '';
 
+            /* */
             if (sheet.goals.length === 0) {
-                tbody.innerHTML = `<tr><td colspan="8" class="p-8 text-center text-stone-500">No drafted goals registered inside alignment folder.</td></tr>`;
+                tbody.innerHTML = `<tr><td colspan="8" class="p-8 text-center text-stone-500 font-medium">No goals found. Configure items above.</td></tr>`;
             } else {
                 sheet.goals.forEach(goal => {
                     const score = calculateProgressScore(goal.uom, goal.target, goal.actual[currentCycle]);
@@ -890,42 +1748,47 @@
                         const stState = goal.status[currentCycle] || 'Not Started';
 
                         actualInput = goal.uom === 'Timeline'
-                            ? `<input type="date" value="${val}" onchange="updateActualValue('${goal.id}', this.value, '${stState}')" class="bg-stone-50 border border-stone-200 p-1.5 rounded text-stone-800 text-[11px] font-semibold w-32 focus:outline-none focus:border-stone-400 focus:ring-1 focus:ring-brand-600">`
-                            : `<input type="text" value="${val}" placeholder="Actual..." onchange="updateActualValue('${goal.id}', this.value, '${stState}')" class="bg-stone-50 border border-stone-200 p-1.5 rounded text-stone-800 text-[11px] font-mono font-semibold w-24 text-center focus:outline-none focus:border-stone-400 focus:ring-1 focus:ring-brand-600">`;
+                            ? `<input type="date" value="${val}" onchange="updateActualValue('${goal.id}', this.value, '${stState}')" class="bg-stone-50 border border-stone-200 p-2 rounded-lg text-stone-800 text-xs font-bold w-36 focus:outline-none focus:border-brand-600 focus:ring-1 focus:ring-brand-600">`
+                            : `<input type="text" value="${val}" placeholder="Actual..." onchange="updateActualValue('${goal.id}', this.value, '${stState}')" class="bg-stone-50 border border-stone-200 p-2 rounded-lg text-stone-850 text-xs font-mono font-bold w-24 text-center focus:outline-none focus:border-brand-600 focus:ring-1 focus:ring-brand-600">`;
 
                         selectStatus = `
-                            <select onchange="updateActualValue('${goal.id}', '${val}', this.value)" class="bg-stone-50 border border-stone-200 p-1.5 rounded text-stone-800 text-[10px] font-semibold focus:outline-none focus:border-brand-600 focus:ring-1 focus:ring-brand-600 cursor-pointer">
+                            <select onchange="updateActualValue('${goal.id}', '${val}', this.value)" class="bg-stone-50 border border-stone-200 p-2 rounded-lg text-stone-850 text-xs font-bold focus:outline-none focus:border-brand-600 focus:ring-1 focus:ring-brand-600 cursor-pointer">
                                 <option value="Not Started" ${stState === 'Not Started' ? 'selected' : ''}>Not Started</option>
                                 <option value="On Track" ${stState === 'On Track' ? 'selected' : ''}>On Track</option>
                                 <option value="Completed" ${stState === 'Completed' ? 'selected' : ''}>Completed</option>
                             </select>
                         `;
                     } else if (currentCycle !== 'GOAL_SETTING') {
-                        actualInput = `<span class="text-stone-800 font-mono font-semibold">${goal.actual[currentCycle] || 'N/A'}</span>`;
-                        selectStatus = `<span class="bg-stone-50 text-stone-600 px-2 py-0.5 rounded text-[10px] font-semibold border border-stone-200">${goal.status[currentCycle] || 'Not Started'}</span>`;
+                        actualInput = `<span class="text-stone-800 font-mono font-bold text-sm">${goal.actual[currentCycle] || 'N/A'}</span>`;
+                        selectStatus = `<span class="bg-stone-100 text-stone-600 px-3 py-1 rounded-xl text-xs font-bold border border-stone-200">${goal.status[currentCycle] || 'Not Started'}</span>`;
                     }
 
                     let actionCell = `<i data-lucide="lock" class="w-4 h-4 text-stone-300 inline"></i>`;
                     if (isDraft && !goal.isShared) {
-                        actionCell = `<button onclick="deleteGoalMetric('${goal.id}')" class="text-stone-400 hover:text-stone-700 transition"><i data-lucide="trash-2" class="w-4 h-4"></i></button>`;
+                        actionCell = `<button onclick="deleteGoalMetric('${goal.id}')" class="text-stone-400 hover:text-stone-700 transition"><i data-lucide="trash-2" class="w-4.5 h-4.5"></i></button>`;
                     }
+
+                    const paceBenchmarkText = currentCycle !== 'GOAL_SETTING' ? getLinearBenchmarkPaceText(goal.uom, goal.target, goal.actual[currentCycle] || '0') : '';
 
                     tbody.innerHTML += `
                         <tr class="hover:bg-stone-50/50">
-                            <td class="p-4">
-                                <p class="font-bold text-stone-800 leading-snug">${goal.title}</p>
-                                <p class="text-[9px] text-brand-600 font-bold uppercase tracking-wider mt-0.5">${goal.thrustArea}</p>
-                                <p class="text-[10px] text-stone-500 font-normal leading-relaxed mt-1">${goal.desc || 'No descriptions logged.'}</p>
+                            <td class="p-5">
+                                <p class="font-bold text-stone-800 leading-snug text-sm">${goal.title}</p>
+                                <p class="text-[10px] text-brand-700 font-bold uppercase tracking-wider mt-1">${goal.thrustArea}</p>
+                                <p class="text-xs text-stone-500 font-normal leading-relaxed mt-1.5">${goal.desc || 'No descriptions logged.'}</p>
                             </td>
-                            <td class="p-4"><span class="bg-stone-50 text-stone-500 font-mono px-2 py-0.5 rounded text-[10px] border border-stone-100">${goal.uom}</span></td>
-                            <td class="p-4 font-bold text-stone-800 font-mono">${goal.weightage}%</td>
-                            <td class="p-4 font-mono font-bold text-brand-700">${goal.target}</td>
+                            <td class="p-5"><span class="bg-stone-50 text-stone-505 font-mono px-2.5 py-1 rounded-lg text-xs border border-stone-100">${goal.uom}</span></td>
+                            <td class="p-5 font-bold text-stone-800 text-sm font-mono">${goal.weightage}%</td>
+                            <td class="p-5">
+                                <span class="font-mono font-bold text-brand-700 text-sm">${goal.target}</span>
+                                ${paceBenchmarkText}
+                            </td>
                             
-                            <td class="p-4 text-center emp-quarter-col bg-stone-50/30 ${currentCycle === 'GOAL_SETTING' ? 'hidden' : ''}">${actualInput}</td>
-                            <td class="p-4 text-center emp-quarter-col bg-stone-50/30 font-bold text-stone-800 font-mono ${currentCycle === 'GOAL_SETTING' ? 'hidden' : ''}">${score}%</td>
-                            <td class="p-4 text-center emp-quarter-col bg-stone-50/30 ${currentCycle === 'GOAL_SETTING' ? 'hidden' : ''}">${selectStatus}</td>
+                            <td class="p-5 text-center emp-quarter-col bg-stone-50/30 ${currentCycle === 'GOAL_SETTING' ? 'hidden' : ''}">${actualInput}</td>
+                            <td class="p-5 text-center emp-quarter-col bg-stone-50/30 font-bold text-stone-800 font-mono text-sm ${currentCycle === 'GOAL_SETTING' ? 'hidden' : ''}">${score}%</td>
+                            <td class="p-5 text-center emp-quarter-col bg-stone-50/30 ${currentCycle === 'GOAL_SETTING' ? 'hidden' : ''}">${selectStatus}</td>
                             
-                            <td class="p-4 text-right">${actionCell}</td>
+                            <td class="p-5 text-right">${actionCell}</td>
                         </tr>
                     `;
                 });
@@ -934,7 +1797,7 @@
             const feedbackBox = document.getElementById('feedbackCommentsBox');
             if (currentCycle !== 'GOAL_SETTING' && sheet.comments[currentCycle]) {
                 feedbackBox.classList.remove('hidden');
-                document.getElementById('commentsBoxHeader').innerText = `L1 Check-in Comments - ${currentCycle}`;
+                document.getElementById('commentsBoxHeader').innerText = `L1 Check-in Feedback — ${currentCycle}`;
                 document.getElementById('commentsBoxText').innerText = `"${sheet.comments[currentCycle]}"`;
             } else {
                 feedbackBox.classList.add('hidden');
@@ -945,7 +1808,6 @@
             if (window.lucide) window.lucide.createIcons();
         }
 
-        /* Create Goal Metric */
         async function handleAddGoalSubmit(e) {
             e.preventDefault();
 
@@ -969,16 +1831,16 @@
                     return;
                 }
 
-                triggerToast("Draft Goal Added", "Goal successfully saved inside draft alignment folder.");
+                triggerToast("Draft Goal Added", "Goal successfully saved inside draft folder.");
                 document.getElementById('addGoalForm').reset();
+                document.getElementById('aiCopilotResponse').classList.add('hidden');
                 renderActiveWorkspace();
             } catch (err) {
                 console.error(err);
             }
         }
 
-        /* Delete Draft Goal */
-        async function deleteGoalMetric(goalId) {
+        window.deleteGoalMetric = async function(goalId) {
             try {
                 const res = await fetch(`/api/goalsheet/${activeUser.id}/goal/${goalId}`, { method: 'DELETE' });
                 if (res.ok) {
@@ -988,7 +1850,6 @@
             } catch (e) { console.error(e); }
         }
 
-        /* Submission alignment lock */
         async function submitSheetToManager() {
             triggerConfirm("Submit Goal Sheet", "Once submitted, your goal sheet parameters lock for manager evaluation and approval. Confirm?", async () => {
                 try {
@@ -1005,8 +1866,7 @@
             });
         }
 
-        /* Update direct quarterly achievement update entries */
-        async function updateActualValue(goalId, actualValue, statusState) {
+        window.updateActualValue = async function(goalId, actualValue, statusState) {
             try {
                 const res = await fetch(`/api/goalsheet/${activeUser.id}/quarterly-update`, {
                     method: 'PUT',
@@ -1020,14 +1880,14 @@
             } catch (err) { console.error(err); }
         }
 
-        /* Manager workspace review loaders */
+        /* */
         async function renderManagerWorkspace() {
             const tabs = document.getElementById('subordinateTabs');
             tabs.innerHTML = '';
 
             const reportingLine = localEmployees.filter(emp => emp.managerId === activeUser.id);
             if (reportingLine.length === 0) {
-                tabs.innerHTML = `<p class="text-xs text-stone-500 italic">No direct reporting subordinates mapped to your manager profile.</p>`;
+                tabs.innerHTML = `<p class="text-xs text-stone-500 italic font-medium">No direct reporting subordinates mapped to your manager profile.</p>`;
                 return;
             }
 
@@ -1036,7 +1896,7 @@
                 const sheet = await sheetRes.json();
 
                 const btn = document.createElement('button');
-                btn.className = `px-4 py-2 text-xs font-semibold rounded border transition ${selectedManagerSubordinateId === emp.id ? 'bg-brand-50 text-brand-900 border-brand-200 shadow-sm' : 'bg-white border-stone-150 text-stone-500 hover:text-stone-800 hover:bg-stone-50'}`;
+                btn.className = `px-5 py-3 text-xs font-bold rounded-xl border transition ${selectedManagerSubordinateId === emp.id ? 'bg-brand-50 text-brand-900 border-brand-200 shadow-sm' : 'bg-white border-stone-150 text-stone-500 hover:text-stone-800 hover:bg-stone-50'}`;
                 btn.innerText = `${emp.name} — ${sheet.status}`;
                 btn.onclick = () => {
                     selectedManagerSubordinateId = emp.id;
@@ -1055,8 +1915,8 @@
             const totalWeight = sheet.goals.reduce((sum, g) => sum + g.weightage, 0);
 
             document.getElementById('subordinateReviewArea').classList.remove('hidden');
-            document.getElementById('reviewSubName').innerText = `Reviewing: ${targetEmp.name} (${targetEmp.department})`;
-            document.getElementById('reviewSubStatus').innerText = `Current Alignment Status: ${sheet.status} (Weightage sum: ${totalWeight}%)`;
+            document.getElementById('reviewSubName').innerText = `Subordinate Evaluation: ${targetEmp.name} (${targetEmp.department})`;
+            document.getElementById('reviewSubStatus').innerText = `Current Status: ${sheet.status} (Weightage sum: ${totalWeight}%)`;
 
             const mQuarterCols = document.querySelectorAll('.manager-quarter-col');
             const reviewActions = document.getElementById('managerReviewActions');
@@ -1087,41 +1947,69 @@
             tbody.innerHTML = '';
 
             if (sheet.goals.length === 0) {
-                tbody.innerHTML = `<tr><td colspan="8" class="p-8 text-center text-stone-500">Subordinate alignment sheet is empty.</td></tr>`;
+                tbody.innerHTML = `<tr><td colspan="8" class="p-8 text-center text-stone-500 font-medium">Subordinate targets list is currently empty.</td></tr>`;
                 return;
             }
 
             sheet.goals.forEach(goal => {
-                const isReviewing = currentCycle === 'GOAL_SETTING' && sheet.status === 'PENDING_APPROVAL';
+                const isReviewingSetting = currentCycle === 'GOAL_SETTING' && sheet.status === 'PENDING_APPROVAL';
+                const isApprovedCheckIn = currentCycle !== 'GOAL_SETTING' && sheet.status === 'APPROVED';
                 const score = calculateProgressScore(goal.uom, goal.target, goal.actual[currentCycle]);
 
                 let weightCol = `<span>${goal.weightage}%</span>`;
                 let targetCol = `<span class="font-mono font-bold text-stone-700">${goal.target}</span>`;
 
-                if (isReviewing) {
-                    weightCol = `<input type="number" id="mOverrideWeight_${goal.id}" value="${goal.weightage}" class="w-16 bg-stone-50 border border-stone-200 p-1.5 rounded text-center text-stone-800 focus:outline-none focus:ring-1 focus:ring-brand-600">`;
-                    targetCol = `<input type="text" id="mOverrideTarget_${goal.id}" value="${goal.target}" class="w-24 bg-stone-50 border border-stone-200 p-1.5 rounded text-center text-brand-700 font-mono focus:outline-none focus:ring-1 focus:ring-brand-600">`;
+                if (isReviewingSetting) {
+                    weightCol = `<input type="number" id="mOverrideWeight_${goal.id}" value="${goal.weightage}" class="w-20 bg-stone-50 border border-stone-200 p-2 rounded-lg text-center text-stone-800 font-bold focus:outline-none focus:ring-1 focus:ring-brand-600">`;
+                    targetCol = `<input type="text" id="mOverrideTarget_${goal.id}" value="${goal.target}" class="w-28 bg-stone-50 border border-stone-200 p-2 rounded-lg text-center text-brand-700 font-mono font-bold focus:outline-none focus:ring-1 focus:ring-brand-600">`;
                 }
+
+                let actualColMarkup = `<span>${goal.actual[currentCycle] || 'N/A'}</span>`;
+                let statusColMarkup = `<span class="bg-stone-100 text-stone-600 px-3 py-1 rounded-xl text-xs font-bold border border-stone-200">${goal.status[currentCycle] || 'Not Started'}</span>`;
+                let inlineControlMarkup = `<i data-lucide="lock" class="w-4 h-4 text-stone-300 inline"></i>`;
+
+                if (isApprovedCheckIn) {
+                    actualColMarkup = goal.uom === 'Timeline'
+                        ? `<input type="date" id="mCheckInActual_${goal.id}" value="${goal.actual[currentCycle] || ''}" class="bg-stone-50 border border-stone-200 p-2 rounded-lg text-stone-800 text-xs font-semibold w-36 focus:outline-none">`
+                        : `<input type="text" id="mCheckInActual_${goal.id}" value="${goal.actual[currentCycle] || ''}" placeholder="Actual..." class="bg-stone-50 border border-stone-200 p-2 rounded-lg text-stone-855 text-xs font-mono font-bold w-24 text-center focus:outline-none">`;
+
+                    statusColMarkup = `
+                        <select id="mCheckInStatus_${goal.id}" class="bg-stone-50 border border-stone-200 p-2 rounded-lg text-stone-850 text-xs font-bold focus:outline-none cursor-pointer">
+                            <option value="Not Started" ${(goal.status[currentCycle] || 'Not Started') === 'Not Started' ? 'selected' : ''}>Not Started</option>
+                            <option value="On Track" ${(goal.status[currentCycle] || 'Not Started') === 'On Track' ? 'selected' : ''}>On Track</option>
+                            <option value="Completed" ${(goal.status[currentCycle] || 'Not Started') === 'Completed' ? 'selected' : ''}>Completed</option>
+                        </select>
+                    `;
+
+                    inlineControlMarkup = `
+                        <button onclick="saveManagerCheckInOverride('${goal.id}')" class="bg-stone-900 hover:bg-stone-850 text-white text-xs font-bold px-3 py-1.5 rounded-lg transition uppercase shadow-sm">
+                            Save
+                        </button>
+                    `;
+                } else if (isReviewingSetting) {
+                    inlineControlMarkup = `<span class="text-xs font-bold text-stone-400 uppercase tracking-wider">Adjustment Active</span>`;
+                }
+
+                const paceBenchmarkText = currentCycle !== 'GOAL_SETTING' ? getLinearBenchmarkPaceText(goal.uom, goal.target, goal.actual[currentCycle] || '0') : '';
 
                 tbody.innerHTML += `
                     <tr>
-                        <td class="p-4">
-                            <p class="font-bold text-stone-800 leading-snug">${goal.title}</p>
-                            <p class="text-[9px] text-brand-600 font-mono uppercase tracking-wider mt-0.5">${goal.thrustArea}</p>
-                            <p class="text-[10px] text-stone-500 font-normal mt-1 leading-relaxed">${goal.desc || 'No descriptions logged.'}</p>
+                        <td class="p-5">
+                            <p class="font-bold text-stone-800 leading-snug text-sm">${goal.title}</p>
+                            <p class="text-[10px] text-brand-700 font-mono uppercase tracking-wider mt-1">${goal.thrustArea}</p>
+                            <p class="text-xs text-stone-500 font-normal leading-relaxed mt-1.5">${goal.desc || 'No descriptions logged.'}</p>
                         </td>
-                        <td class="p-4"><span class="bg-stone-50 text-stone-500 font-mono px-2 py-0.5 rounded text-[10px] border border-stone-100">${goal.uom}</span></td>
-                        <td class="p-4 font-bold text-stone-800">${weightCol}</td>
-                        <td class="p-4">${targetCol}</td>
+                        <td class="p-5"><span class="bg-stone-50 text-stone-500 font-mono px-2.5 py-1 rounded-lg text-xs border border-stone-100">${goal.uom}</span></td>
+                        <td class="p-5 font-bold text-stone-855 text-sm">${weightCol}</td>
+                        <td class="p-5">
+                            ${targetCol}
+                            ${paceBenchmarkText}
+                        </td>
 
-                        <td class="p-4 text-center manager-quarter-col bg-stone-50/30 ${currentCycle === 'GOAL_SETTING' ? 'hidden' : ''}">${goal.actual[currentCycle] || '0'}</td>
-                        <td class="p-4 text-center manager-quarter-col bg-stone-50/30 font-bold text-stone-800 font-mono ${currentCycle === 'GOAL_SETTING' ? 'hidden' : ''}">${score}%</td>
-                        <td class="p-4 text-center manager-quarter-col bg-stone-50/30 ${currentCycle === 'GOAL_SETTING' ? 'hidden' : ''}">
-                            <span class="bg-stone-50 text-stone-600 px-2.5 py-1 rounded text-[10px] font-bold border border-stone-200">${goal.status[currentCycle] || 'Not Started'}</span>
-                        </td>
-                        <td class="p-4 text-right">
-                            ${isReviewing ? '<span class="text-[9px] font-bold text-stone-400 uppercase tracking-wider">Adjustment Active</span>' : '<i data-lucide="lock" class="w-4 h-4 text-stone-300 inline"></i>'}
-                        </td>
+                        <td class="p-5 text-center manager-quarter-col bg-stone-50/30 ${currentCycle === 'GOAL_SETTING' ? 'hidden' : ''}">${actualColMarkup}</td>
+                        <td class="p-5 text-center manager-quarter-col bg-stone-50/30 font-bold text-stone-800 font-mono text-sm ${currentCycle === 'GOAL_SETTING' ? 'hidden' : ''}">${score}%</td>
+                        <td class="p-5 text-center manager-quarter-col bg-stone-50/30 ${currentCycle === 'GOAL_SETTING' ? 'hidden' : ''}">${statusColMarkup}</td>
+                        <td class="p-5 text-right">${inlineControlMarkup}</td>
                     </tr>
                 `;
             });
@@ -1130,10 +2018,103 @@
             document.getElementById('btnManagerRework').onclick = () => submitManagerReviewDecision('REWORK', sheet);
             document.getElementById('btnSubmitComment').onclick = submitCheckinFeedbackComment;
 
+            renderManagerTeamProgressChart(reportingLine);
+
             if (window.lucide) window.lucide.createIcons();
         }
 
-        /* Submit manager decision with adjustments validation check */
+        /* */
+        async function renderManagerTeamProgressChart(reportingLine) {
+            const ctx = document.getElementById('managerTeamChart').getContext('2d');
+            
+            const labels = [];
+            const dataScores = [];
+
+            for (const emp of reportingLine) {
+                labels.push(emp.name);
+                const sheetRes = await fetch(`/api/goalsheet/${emp.id}`);
+                const sheet = await sheetRes.json();
+
+                if (sheet.goals.length === 0 || currentCycle === 'GOAL_SETTING') {
+                    dataScores.push(0);
+                } else {
+                    let totalScores = 0;
+                    sheet.goals.forEach(g => {
+                        totalScores += calculateProgressScore(g.uom, g.target, g.actual[currentCycle]);
+                    });
+                    dataScores.push(Math.round(totalScores / sheet.goals.length));
+                }
+            }
+
+            if (teamPerformanceChartInstance) {
+                teamPerformanceChartInstance.destroy();
+            }
+
+            teamPerformanceChartInstance = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        label: `Average Achievement % (${currentCycle})`,
+                        data: dataScores,
+                        backgroundColor: '#d97706', 
+                        borderColor: '#78350f',
+                        borderWidth: 1,
+                        borderRadius: 6,
+                        barThickness: 24
+                    }]
+                },
+                options: {
+                    indexAxis: 'y',
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { display: false }
+                    },
+                    scales: {
+                        x: {
+                            min: 0,
+                            max: 150,
+                            grid: { color: '#f5f5f4' },
+                            ticks: { font: { family: 'Plus Jakarta Sans', size: 11, weight: 'bold' } }
+                        },
+                        y: {
+                            grid: { display: false },
+                            ticks: { font: { family: 'Plus Jakarta Sans', size: 11, weight: 'bold' } }
+                        }
+                    }
+                }
+            });
+        }
+
+        window.saveManagerCheckInOverride = async function(goalId) {
+            const actualInput = document.getElementById(`mCheckInActual_${goalId}`);
+            const statusSelect = document.getElementById(`mCheckInStatus_${goalId}`);
+
+            if (!actualInput || !statusSelect) return;
+
+            const actualValue = actualInput.value.trim();
+            const statusState = statusSelect.value;
+
+            try {
+                const res = await fetch(`/api/goalsheet/${selectedManagerSubordinateId}/quarterly-update`, {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ quarter: currentCycle, goalId, actualValue, statusState })
+                });
+
+                if (res.ok) {
+                    triggerToast("Check-In Overridden", "Successfully managed and updated subordinate check-in progress.");
+                    renderActiveWorkspace();
+                } else {
+                    const err = await res.json();
+                    triggerToast("Override Failed", err.error, "error");
+                }
+            } catch (err) {
+                console.error(err);
+            }
+        }
+
         async function submitManagerReviewDecision(action, originalSheet) {
             const overrides = [];
             originalSheet.goals.forEach(goal => {
@@ -1170,11 +2151,10 @@
             } catch (err) { console.error(err); }
         }
 
-        /* Log commentary review feedbacks */
         async function submitCheckinFeedbackComment() {
             const comment = document.getElementById('txtManagerComment').value.trim();
             if (!comment) {
-                triggerToast("Commentary Rejected", "Check-in commentary feedback notes cannot be empty.", "error");
+                triggerToast("Commentary Rejected", "Check-in comments feedback notes cannot be empty.", "error");
                 return;
             }
 
@@ -1196,7 +2176,7 @@
             } catch (err) { console.error(err); }
         }
 
-        /* Load system administrators exceptions board */
+        /* */
         async function renderAdminWorkspace() {
             const targetSelect = document.getElementById('unlockTargetUser');
             targetSelect.innerHTML = '';
@@ -1204,24 +2184,41 @@
                 targetSelect.innerHTML += `<option value="${emp.id}">${emp.name} (${emp.id})</option>`;
             });
 
+            const orgEmpSelect = document.getElementById('orgEmployee');
+            orgEmpSelect.innerHTML = '';
+            localEmployees.filter(e => e.role === 'Employee').forEach(emp => {
+                orgEmpSelect.innerHTML += `<option value="${emp.id}">${emp.name} (${emp.id})</option>`;
+            });
+
             try {
+                const rulesRes = await fetch('/api/admin/escalation-rules');
+                const rules = await rulesRes.json();
+                document.getElementById('inputSubDays').value = rules.submissionDays;
+                document.getElementById('inputAppDays').value = rules.approvalDays;
+                document.getElementById('inputCheckDays').value = rules.checkInDays;
+
                 const escRes = await fetch('/api/admin/escalations');
                 const escalList = await escRes.json();
                 const escTable = document.getElementById('escalationsTable');
                 escTable.innerHTML = '';
 
-                escalList.forEach(esc => {
-                    escTable.innerHTML += `
-                        <tr>
-                            <td class="p-4 font-bold text-stone-800">${esc.employeeName}</td>
-                            <td class="p-4 text-stone-500">${esc.type}</td>
-                            <td class="p-4 text-stone-400 font-mono">${esc.level}</td>
-                            <td class="p-4 text-right">
-                                <span class="bg-rose-50 text-rose-700 border border-rose-100 text-[9px] font-bold py-1 px-3 rounded uppercase">${esc.status}</span>
-                            </td>
-                        </tr>
-                    `;
-                });
+                if (escalList.length === 0) {
+                    escTable.innerHTML = `<tr><td colspan="5" class="p-5 text-center text-stone-500 font-medium">No active escalations logged.</td></tr>`;
+                } else {
+                    escalList.forEach(esc => {
+                        escTable.innerHTML += `
+                            <tr>
+                                <td class="p-4 font-bold text-stone-850">${esc.employeeName} (${esc.employeeId})</td>
+                                <td class="p-4 text-stone-500 font-mono text-xs">${esc.type}</td>
+                                <td class="p-4 text-stone-400 font-mono text-xs">${esc.level}</td>
+                                <td class="p-4 text-stone-400 font-mono text-xs">${esc.timestamp}</td>
+                                <td class="p-4 text-right">
+                                    <span class="bg-rose-50 text-rose-700 border border-rose-100 text-[10px] font-bold py-1 px-3 rounded-full uppercase">${esc.status}</span>
+                                </td>
+                            </tr>
+                        `;
+                    });
+                }
 
                 const logRes = await fetch('/api/admin/audit-logs');
                 const logList = await logRes.json();
@@ -1229,24 +2226,184 @@
                 listContainer.innerHTML = '';
 
                 logList.forEach(log => {
+                    let diffViewerButton = '';
+                    if (log.metadata && (log.metadata.oldVal || log.metadata.newVal)) {
+                        diffViewerButton = `
+                            <button onclick="inspectMetadataLogDiff('${log.id}')" class="mt-2 text-[10px] bg-stone-100 hover:bg-stone-200 border border-stone-200 text-stone-700 font-bold px-3 py-1.5 rounded-lg transition uppercase flex items-center gap-1 w-max">
+                                <i data-lucide="split" class="w-3.5 h-3.5 text-stone-505"></i> Compare Diff
+                            </button>
+                        `;
+                    }
+
                     listContainer.innerHTML += `
-                        <div class="border-b border-stone-100 pb-3 flex flex-col space-y-1 text-xs text-stone-600">
-                            <div class="flex justify-between text-[9px] text-stone-400 font-mono font-semibold">
+                        <div class="border-b border-stone-100 pb-3 flex flex-col space-y-1.5 text-xs text-stone-600">
+                            <div class="flex justify-between text-[10px] text-stone-400 font-mono font-bold">
                                 <span>${log.timestamp}</span>
                                 <span class="text-stone-700 font-bold">${log.actor}</span>
                             </div>
-                            <p class="font-bold text-stone-850">${log.action}</p>
-                            <p class="text-stone-500 italic">"${log.details}"</p>
+                            <p class="font-bold text-stone-850 text-sm">${log.action}</p>
+                            <p class="text-stone-505 italic">"${log.details}"</p>
+                            ${diffViewerButton}
                         </div>
                     `;
                 });
 
+                renderAdminDistributionChart();
+
             } catch (err) { console.error(err); }
         }
 
-        /* Broadcast operational SLA objectives */
+        window.inspectMetadataLogDiff = async function(logId) {
+            try {
+                const res = await fetch('/api/admin/audit-logs');
+                const logs = await res.json();
+                const targetLog = logs.find(l => l.id === logId);
+                
+                if (targetLog && targetLog.metadata) {
+                    document.getElementById('diffViewerModal').classList.remove('hidden');
+                    document.getElementById('diffModalActionName').innerText = `${targetLog.action} (${targetLog.actor})`;
+                    document.getElementById('diffModalOldValue').innerText = targetLog.metadata.oldVal || 'NONE';
+                    document.getElementById('diffModalNewValue').innerText = targetLog.metadata.newVal || 'NONE';
+                }
+            } catch (e) {
+                console.error(e);
+            }
+        };
+
+        async function renderAdminDistributionChart() {
+            const ctx = document.getElementById('adminStatusChart').getContext('2d');
+            
+            try {
+                const res = await fetch('/api/analytics/stats');
+                const stats = await res.json();
+
+                if (adminStatusChartInstance) {
+                    adminStatusChartInstance.destroy();
+                }
+
+                adminStatusChartInstance = new Chart(ctx, {
+                    type: 'doughnut',
+                    data: {
+                        labels: ['Drafts', 'Pending Approval', 'Approved', 'Rework Required'],
+                        datasets: [{
+                            data: [stats.drafts, stats.pendings, stats.approved, stats.reworks],
+                            backgroundColor: ['#e4e2dd', '#f59e0b', '#d97706', '#f87171'],
+                            borderColor: '#ffffff',
+                            borderWidth: 2
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: {
+                            legend: {
+                                position: 'bottom',
+                                labels: { font: { family: 'Plus Jakarta Sans', size: 11, weight: 'bold' } }
+                            }
+                        }
+                    }
+                });
+            } catch (e) {
+                console.error(e);
+            }
+        }
+
+        /* */
+        async function renderQoQProgressTrendsLineChart() {
+            const ctx = document.getElementById('qoqProgressLineChart').getContext('2d');
+            
+            try {
+                const labels = ['Q1 July', 'Q2 October', 'Q3 January', 'Q4 Annual Sign-off'];
+                const departmentProgressValues = {
+                    'Product Engineering': [0, 0, 0, 0],
+                    'Infrastructure Engineering': [0, 0, 0, 0]
+                };
+
+                const quarters = ['Q1', 'Q2', 'Q3', 'Q4'];
+
+                for (const emp of localEmployees) {
+                    if (emp.role === 'Employee') {
+                        const sheetRes = await fetch(`/api/goalsheet/${emp.id}`);
+                        const sheet = await sheetRes.json();
+
+                        quarters.forEach((qKey, qIndex) => {
+                            if (sheet.goals.length > 0) {
+                                let totalScores = 0;
+                                sheet.goals.forEach(g => {
+                                    totalScores += calculateProgressScore(g.uom, g.target, g.actual[qKey]);
+                                });
+                                departmentProgressValues[emp.department][qIndex] += Math.round(totalScores / sheet.goals.length);
+                            }
+                        });
+                    }
+                }
+
+                const prodEngCount = localEmployees.filter(e => e.department === 'Product Engineering' && e.role === 'Employee').length || 1;
+                const infraEngCount = localEmployees.filter(e => e.department === 'Infrastructure Engineering' && e.role === 'Employee').length || 1;
+
+                const prodLineData = departmentProgressValues['Product Engineering'].map(v => Math.round(v / prodEngCount));
+                const infraLineData = departmentProgressValues['Infrastructure Engineering'].map(v => Math.round(v / infraEngCount));
+
+                if (qoqProgressLineChartInstance) {
+                    qoqProgressLineChartInstance.destroy();
+                }
+
+                qoqProgressLineChartInstance = new Chart(ctx, {
+                    type: 'line',
+                    data: {
+                        labels: labels,
+                        datasets: [
+                            {
+                                label: 'Product Engineering Average %',
+                                data: prodLineData,
+                                borderColor: '#d97706', 
+                                backgroundColor: 'rgba(217, 119, 6, 0.05)',
+                                borderWidth: 2,
+                                fill: true,
+                                tension: 0.3
+                            },
+                            {
+                                label: 'Infrastructure Engineering Average %',
+                                data: infraLineData,
+                                borderColor: '#78350f',
+                                backgroundColor: 'rgba(120, 53, 15, 0.05)',
+                                borderWidth: 2,
+                                fill: true,
+                                tension: 0.3
+                            }
+                        ]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: {
+                            legend: {
+                                position: 'top',
+                                labels: { font: { family: 'Plus Jakarta Sans', size: 11, weight: 'bold' } }
+                            }
+                        },
+                        scales: {
+                            x: {
+                                grid: { color: '#f5f5f4' },
+                                ticks: { font: { family: 'Plus Jakarta Sans', size: 11 } }
+                            },
+                            y: {
+                                min: 0,
+                                max: 150,
+                                grid: { color: '#f5f5f4' },
+                                ticks: { font: { family: 'Plus Jakarta Sans', size: 11 } }
+                            }
+                        }
+                    }
+                });
+
+            } catch (err) {
+                console.error(err);
+            }
+        }
+
         async function broadcastCorporateSLA(goalTemplate) {
-            triggerConfirm("Broadcast Shared KPI", `Confirm broadcasting the operational task "${goalTemplate.title}" globally?`, async () => {
+            triggerConfirm("Broadcast Shared KPI", `Confirm broadcasting the SLA objective "${goalTemplate.title}" globally?`, async () => {
                 try {
                     const res = await fetch('/api/admin/broadcast', {
                         method: 'POST',
@@ -1270,14 +2427,13 @@
             });
         }
 
-        /* Exceptions unlock targets */
         async function handleExceptionUnlock(e) {
             e.preventDefault();
             const targetEmpId = document.getElementById('unlockTargetUser').value;
             const reason = document.getElementById('unlockReason').value.trim();
 
             if (!reason) {
-                triggerToast("Required Justification", "A justification log is mandatory to authorize override exceptions.", "error");
+                triggerToast("Required Justification", "A justification log is mandatory to authorize overrides.", "error");
                 return;
             }
 
@@ -1296,7 +2452,48 @@
             } catch (err) { console.error(err); }
         }
 
-        /* Tracking completion metrics and rendering analytical graphics */
+        async function handleOrgHierarchyChange(e) {
+            e.preventDefault();
+            const employeeId = document.getElementById('orgEmployee').value;
+            const managerId = document.getElementById('orgManager').value;
+
+            try {
+                const res = await fetch('/api/admin/update-hierarchy', {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ employeeId, managerId })
+                });
+
+                if (res.ok) {
+                    const data = await res.json();
+                    localEmployees = data.employees;
+                    triggerToast("Hierarchy Restructured", "Saved reporting hierarchy updates successfully.");
+                    renderActiveWorkspace();
+                }
+            } catch (err) { console.error(err); }
+        }
+
+        async function scanRulesAndTriggerEscalations() {
+            const submissionDays = document.getElementById('inputSubDays').value;
+            const approvalDays = document.getElementById('inputAppDays').value;
+            const checkInDays = document.getElementById('inputCheckDays').value;
+
+            try {
+                await fetch('/api/admin/escalation-rules', {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ submissionDays, approvalDays, checkInDays })
+                });
+
+                const res = await fetch('/api/admin/trigger-escalations', { method: 'POST' });
+                if (res.ok) {
+                    triggerToast("Compliance Scan Complete", "Rule engine execution processed successfully.");
+                    renderActiveWorkspace();
+                }
+            } catch (err) { console.error(err); }
+        }
+
+        /* */
         async function renderGlobalGauge() {
             try {
                 const res = await fetch('/api/analytics/stats');
@@ -1315,6 +2512,13 @@
 
                 let sumGoals = 0;
                 const counts = {};
+                const heatmapBody = document.getElementById('heatmapTableBody');
+                heatmapBody.innerHTML = '';
+
+                const mgrTracking = {
+                    'MGR001': { name: 'Rajesh Iyer', total: 0, checked: 0 },
+                    'MGR002': { name: 'Vikram Malhotra', total: 0, checked: 0 }
+                };
 
                 for (const emp of localEmployees) {
                     if (emp.role === 'Employee') {
@@ -1322,11 +2526,70 @@
                         const sheet = await sheetRes.json();
                         sumGoals += sheet.goals.length;
 
+                        if (mgrTracking[emp.managerId]) {
+                            mgrTracking[emp.managerId].total++;
+                            if (sheet.status === 'APPROVED') {
+                                mgrTracking[emp.managerId].checked++;
+                            }
+                        }
+
                         sheet.goals.forEach(goal => {
                             counts[goal.thrustArea] = (counts[goal.thrustArea] || 0) + 1;
                         });
+
+                        const getStatusChip = (status) => {
+                            if (!status || status === 'Not Started') return `<span class="bg-stone-100 text-stone-505 px-2.5 py-1 rounded-xl text-xs font-bold font-mono">Not Started</span>`;
+                            if (status === 'On Track') return `<span class="bg-amber-100 text-amber-850 px-2.5 py-1 rounded-xl text-xs font-bold font-mono">On Track</span>`;
+                            return `<span class="bg-emerald-100 text-emerald-800 px-2.5 py-1 rounded-xl text-xs font-bold font-mono">Completed</span>`;
+                        }
+
+                        const getQuarterAggregateStatus = (goalsArray, qKey) => {
+                            if (goalsArray.length === 0) return 'Not Started';
+                            let completedCount = 0;
+                            let onTrackCount = 0;
+                            goalsArray.forEach(g => {
+                                const st = g.status[qKey];
+                                if (st === 'Completed') completedCount++;
+                                else if (st === 'On Track') onTrackCount++;
+                            });
+                            if (completedCount === goalsArray.length) return 'Completed';
+                            if (onTrackCount > 0 || completedCount > 0) return 'On Track';
+                            return 'Not Started';
+                        }
+
+                        heatmapBody.innerHTML += `
+                            <tr class="hover:bg-stone-50/50 font-sans">
+                                <td class="p-3">
+                                    <p class="font-bold text-stone-850 leading-snug text-sm">${emp.name}</p>
+                                    <p class="text-[10px] text-stone-400 font-mono mt-1">${emp.department}</p>
+                                </td>
+                                <td class="p-3 text-center"><span class="font-bold text-stone-600 font-mono text-xs">${sheet.status}</span></td>
+                                <td class="p-3 text-center">${getStatusChip(getQuarterAggregateStatus(sheet.goals, 'Q1'))}</td>
+                                <td class="p-3 text-center">${getStatusChip(getQuarterAggregateStatus(sheet.goals, 'Q2'))}</td>
+                                <td class="p-3 text-center">${getStatusChip(getQuarterAggregateStatus(sheet.goals, 'Q3'))}</td>
+                                <td class="p-3 text-center">${getStatusChip(getQuarterAggregateStatus(sheet.goals, 'Q4'))}</td>
+                            </tr>
+                        `;
                     }
                 }
+
+                const mgrArea = document.getElementById('managerEffectivenessArea');
+                mgrArea.innerHTML = '';
+                Object.keys(mgrTracking).forEach(key => {
+                    const mgr = mgrTracking[key];
+                    const completionRate = mgr.total > 0 ? Math.round((mgr.checked / mgr.total) * 100) : 0;
+                    mgrArea.innerHTML += `
+                        <div class="space-y-1.5 font-sans">
+                            <div class="flex justify-between font-bold text-xs text-stone-505">
+                                <span>${mgr.name} (${mgr.total} Subordinates)</span>
+                                <span class="font-mono text-stone-700">${mgr.checked} Approved / ${completionRate}% Signed-off</span>
+                            </div>
+                            <div class="w-full bg-stone-100 h-2.5 rounded-full overflow-hidden">
+                                <div class="bg-brand-600 h-full transition-all duration-500" style="width: ${completionRate}%;"></div>
+                            </div>
+                        </div>
+                    `;
+                });
 
                 const funTot = document.getElementById('funnelTotal');
                 if (funTot) funTot.innerText = sumGoals;
@@ -1335,18 +2598,18 @@
                 if (focusArea) {
                     focusArea.innerHTML = '';
                     if (sumGoals === 0) {
-                        focusArea.innerHTML = `<p class="text-stone-500 italic text-center py-4">No active organizational goals registered.</p>`;
+                        focusArea.innerHTML = `<p class="text-stone-500 italic text-center py-4 font-medium">No active organizational goals registered.</p>`;
                     } else {
                         Object.keys(counts).forEach(key => {
                             const count = counts[key];
                             const percentage = Math.round((count / sumGoals) * 100);
                             focusArea.innerHTML += `
-                                <div>
-                                    <div class="flex justify-between font-bold mb-1 text-[11px] text-stone-500">
+                                <div class="space-y-1.5 font-sans">
+                                    <div class="flex justify-between font-bold text-xs text-stone-505">
                                         <span>${key}</span>
                                         <span class="font-mono text-stone-700">${count} (${percentage}%)</span>
                                     </div>
-                                    <div class="w-full bg-stone-100 h-1.5 rounded-full overflow-hidden">
+                                    <div class="w-full bg-stone-100 h-2 rounded-full overflow-hidden">
                                         <div class="bg-brand-600 h-full transition-all duration-500" style="width: ${percentage}%;"></div>
                                     </div>
                                 </div>
@@ -1358,10 +2621,9 @@
             } catch (err) { console.error(err); }
         }
 
-        /* Export CSV alignment reporting dataset */
         async function downloadPerformanceCSV() {
             let csvContent = "data:text/csv;charset=utf-8,";
-            csvContent += "Employee ID,Goal Metric Title,Focus Thrust Area,UoM,Planned Target,Goal Weightage,Quarter Actual,Progress Status\n";
+            csvContent += "Employee ID,Goal Metric Title,Focus Strategy Focus,UoM,Planned Target,Goal Weightage,Quarter Actual,Progress Status\n";
 
             for (const emp of localEmployees) {
                 if (emp.role === 'Employee') {
