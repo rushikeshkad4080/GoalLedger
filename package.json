@@ -1,13 +1,13 @@
 {
-"name": "goalledger",
-"version": "1.0.0",
-"description": "GoalLedger Enterprise Goal-Setting, Tracking & Performance Governance Portal",
-"main": "server.js",
-"scripts": {
-"start": "node server.js"
-},
-"dependencies": {
-"cors": "^2.8.5",
-"express": "^5.0.1"
-}
+  "name": "goalledger",
+  "version": "1.0.0",
+  "description": "GoalLedger — Performance & KPI Goal Management Platform (in-memory demo backend)",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "cors": "^2.8.5",
+    "express": "^4.19.2"
+  }
 }
