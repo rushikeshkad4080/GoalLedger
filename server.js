@@ -1,595 +1,759 @@
+// ============================================================================
+// GoalLedger — Performance & KPI Goal Management Platform
+// server.js — Express backend, in-memory data store
+// ============================================================================
+
 const express = require('express');
 const cors = require('cors');
-const path = require('path');
 
 const app = express();
-const PORT = process.env.PORT || 3000;
-
 app.use(cors());
 app.use(express.json());
-app.use(express.static(path.join(__dirname, 'public')));
 
-let employees = [
-    { id: 'EMP001', name: 'Priya Sharma', role: 'Employee', department: 'Product Engineering', email: 'priya.sharma@atomquest.co', password: 'password123', managerId: 'MGR001' },
-    { id: 'EMP002', name: 'Aarav Patel', role: 'Employee', department: 'Product Engineering', email: 'aarav.patel@atomquest.co', password: 'password123', managerId: 'MGR001' },
-    { id: 'EMP003', name: 'Devendra Singh', role: 'Employee', department: 'Infrastructure Engineering', email: 'devendra.singh@atomquest.co', password: 'password123', managerId: 'MGR002' },
-    { id: 'EMP004', name: 'Kavita Rao', role: 'Employee', department: 'Infrastructure Engineering', email: 'kavita.rao@atomquest.co', password: 'password123', managerId: 'MGR002' },
-    { id: 'MGR001', name: 'Rajesh Iyer', role: 'Manager', department: 'Product Engineering', email: 'rajesh.iyer@atomquest.co', password: 'password123', managerId: 'ADM001' },
-    { id: 'MGR002', name: 'Vikram Malhotra', role: 'Manager', department: 'Infrastructure Engineering', email: 'vikram.malhotra@atomquest.co', password: 'password123', managerId: 'ADM001' },
-    { id: 'ADM001', name: 'Sunita Deshmukh', role: 'Admin', department: 'Human Resources', email: 'sunita.deshmukh@atomquest.co', password: 'password123', managerId: null }
+const PORT = process.env.PORT || 4000;
+
+// ----------------------------------------------------------------------------
+// Constants
+// ----------------------------------------------------------------------------
+
+const THRUST_AREAS = [
+  'Revenue Growth',
+  'Cost Optimization',
+  'Customer Experience',
+  'Operational Excellence',
+  'People & Culture',
+  'Innovation & Technology',
+  'Compliance & Risk',
+  'Sustainability',
 ];
 
-let goalSheets = {
-    'EMP001': {
-        status: 'DRAFT',
-        goals: [
-            { id: 'G_01', thrustArea: 'Revenue & Growth', title: 'Expand Enterprise API Subscriptions', desc: 'Secure 12 new core corporate API subscriptions with tier-1 partners', uom: 'Numeric (Min)', target: '12', actual: { Q1: '3', Q2: '5', Q3: '0', Q4: '0' }, weightage: 30, status: { Q1: 'On Track', Q2: 'On Track', Q3: 'Not Started', Q4: 'Not Started' } },
-            { id: 'G_02', thrustArea: 'Operational Excellence', title: 'Achieve Ultra-low API Latency', desc: 'Maintain p99 response times below 150ms during core hours', uom: 'Numeric (Max)', target: '150', actual: { Q1: '142', Q2: '148', Q3: '0', Q4: '0' }, weightage: 25, status: { Q1: 'Completed', Q2: 'Completed', Q3: 'Not Started', Q4: 'Not Started' } },
-            { id: 'G_03', thrustArea: 'Security & Compliance', title: 'Zero Uptime Security Breaches', desc: 'Enforce cloud guardrails to ensure zero compliance failures', uom: 'Zero-Based', target: '0', actual: { Q1: '0', Q2: '0', Q3: '0', Q4: '0' }, weightage: 25, status: { Q1: 'Completed', Q2: 'Completed', Q3: 'Not Started', Q4: 'Not Started' } },
-            { id: 'G_04', thrustArea: 'People & Culture', title: 'AWS Cloud Architecture Certifications', desc: 'Attain valid Solutions Architect certification baseline', uom: 'Timeline', target: '2026-11-30', actual: { Q1: '2026-11-20', Q2: '', Q3: '', Q4: '' }, weightage: 20, status: { Q1: 'On Track', Q2: 'Not Started', Q3: 'Not Started', Q4: 'Not Started' } }
-        ],
-        comments: { Q1: 'Solid initial start with structural baseline in place.', Q2: 'API performance targets completely achieved.', Q3: '', Q4: '' },
-        creationDate: '2026-05-02'
-    },
-    'EMP002': {
-        status: 'APPROVED',
-        goals: [
-            { id: 'G_05', thrustArea: 'Revenue & Growth', title: 'Technical Marketing Case Studies', desc: 'Co-author and publish detailed case studies with architecture validation', uom: 'Numeric (Min)', target: '5', actual: { Q1: '1', Q2: '2', Q3: '0', Q4: '0' }, weightage: 50, status: { Q1: 'On Track', Q2: 'On Track', Q3: 'Not Started', Q4: 'Not Started' } },
-            { id: 'G_06', thrustArea: 'Innovation & Product', title: 'Launch Micro-frontend Container Shell', desc: 'Release unified workspace dashboard interface for key clients', uom: 'Timeline', target: '2026-10-15', actual: { Q1: '2026-10-14', Q2: '2026-10-14', Q3: '', Q4: '' }, weightage: 50, status: { Q1: 'Completed', Q2: 'Completed', Q3: 'Not Started', Q4: 'Not Started' } }
-        ],
-        comments: { Q1: 'Progressing nicely on micro-frontend framework delivery.', Q2: 'Launch completed successfully within timeline parameters.', Q3: '', Q4: '' },
-        creationDate: '2026-05-01'
-    },
-    'EMP003': {
-        status: 'PENDING_APPROVAL',
-        goals: [
-            { id: 'G_07', thrustArea: 'Operational Excellence', title: 'Automated CI/CD Pipeline Migration', desc: 'Reduce release lead time through Jenkins-to-GitHub Actions migration', uom: 'Percent (Min)', target: '100', actual: { Q1: '40', Q2: '0', Q3: '0', Q4: '0' }, weightage: 60, status: { Q1: 'On Track', Q2: 'Not Started', Q3: 'Not Started', Q4: 'Not Started' } },
-            { id: 'G_08', thrustArea: 'Security & Compliance', title: 'Kubernetes Cloud Cost Reduction', desc: 'Implement automated node scaling policies', uom: 'Numeric (Max)', target: '500', actual: { Q1: '480', Q2: '0', Q3: '0', Q4: '0' }, weightage: 40, status: { Q1: 'On Track', Q2: 'Not Started', Q3: 'Not Started', Q4: 'Not Started' } }
-        ],
-        comments: { Q1: '', Q2: '', Q3: '', Q4: '' },
-        creationDate: '2026-05-18'
-    },
-    'EMP004': {
-        status: 'REWORK',
-        goals: [
-            { id: 'G_09', thrustArea: 'Customer Experience', title: 'Improve Incident Response Times', desc: 'Achieve average MTTR under 45 minutes for critical P1 tickets', uom: 'Numeric (Max)', target: '45', actual: { Q1: '52', Q2: '0', Q3: '0', Q4: '0' }, weightage: 100, status: { Q1: 'Not Started', Q2: 'Not Started', Q3: 'Not Started', Q4: 'Not Started' } }
-        ],
-        comments: { Q1: '', Q2: '', Q3: '', Q4: '' },
-        creationDate: '2026-05-19'
-    }
+const CRITICAL_THRUST_AREAS = ['Revenue Growth', 'Compliance & Risk', 'Cost Optimization'];
+
+const UOM_TYPES = ['min', 'max', 'timeline', 'zero'];
+
+const QUARTERS = ['Q1', 'Q2', 'Q3', 'Q4'];
+
+const CYCLE = { id: 'FY26-CYCLE-1', label: 'FY26 Performance Cycle', year: 2026 };
+
+const MIN_GOAL_WEIGHT = 10;
+const MAX_GOALS_PER_EMPLOYEE = 8;
+const TARGET_TOTAL_WEIGHT = 100;
+
+const GOAL_STATUSES = ['Draft', 'Submitted', 'Approved', 'Returned'];
+
+const PRIORITY_TIERS = {
+  CRITICAL: { label: 'Critical', min: 75, color: '#dc2626' },
+  ELEVATED: { label: 'Elevated', min: 50, color: '#d97706' },
+  STANDARD: { label: 'Standard', min: 0, color: '#4f46e5' },
 };
-
-let auditLogs = [
-    { 
-        id: 'L_01', 
-        timestamp: '2026-05-18 09:00:00', 
-        actor: 'Sunita Deshmukh (Admin)', 
-        action: 'Initialize Cycle', 
-        details: 'Authorized corporate goal collection cycle for FY 2026-27.',
-        metadata: { oldVal: 'NONE', newVal: 'FY 2026-27 ACTIVE' } 
-    }
-];
-
-let escalations = [
-    { id: 'ESC_1', employeeId: 'EMP004', employeeName: 'Kavita Rao', type: 'Goal setting submission delayed', level: 'Level 1 Escalation', status: 'ACTIVE', timestamp: '2026-05-18 09:15:00' }
-];
 
 let escalationRules = {
-    submissionDays: 5,
-    approvalDays: 3,
-    checkInDays: 7
+  goalSetupDelayDays: 5,   // days a Draft sheet may sit before setup-delay escalation
+  managerApprovalTimeoutDays: 3, // days a Submitted sheet may wait for manager action
 };
 
-let notificationQueue = [
-    {
-        id: 'T_01',
-        type: 'Teams',
-        timestamp: '2026-05-18 09:05:00',
-        recipient: 'Rajesh Iyer (Manager)',
-        title: 'Goal Sheet Submitted for Review',
-        details: 'Priya Sharma (EMP001) has submitted her goal sheet for approval. 100% compliant weightages validated.',
-        deepLink: '#managerWorkspace?empId=EMP001',
-        actorName: 'Priya Sharma'
-    }
+// ----------------------------------------------------------------------------
+// Seed Data — Users
+// ----------------------------------------------------------------------------
+
+const users = [
+  { id: 'u1', name: 'Alex Kim', email: 'alex.kim@goalledger.io', role: 'admin', department: 'People Operations', managerId: null },
+  { id: 'u2', name: 'Morgan Lee', email: 'morgan.lee@goalledger.io', role: 'manager', department: 'Sales & Revenue', managerId: 'u1' },
+  { id: 'u3', name: 'Jamie Patel', email: 'jamie.patel@goalledger.io', role: 'manager', department: 'Platform Engineering', managerId: 'u1' },
+  { id: 'u4', name: 'Sam Rivera', email: 'sam.rivera@goalledger.io', role: 'employee', department: 'Sales & Revenue', managerId: 'u2' },
+  { id: 'u5', name: 'Riley Chen', email: 'riley.chen@goalledger.io', role: 'employee', department: 'Sales & Revenue', managerId: 'u2' },
+  { id: 'u6', name: 'Casey Morgan', email: 'casey.morgan@goalledger.io', role: 'employee', department: 'Platform Engineering', managerId: 'u3' },
 ];
 
-let emailQueue = [
-    {
-        id: 'E_01',
-        timestamp: '2026-05-18 09:05:00',
-        to: 'rajesh.iyer@atomquest.co',
-        subject: 'GoalLedger Cycle Action: Goal Sheet Submitted',
-        body: 'Priya Sharma (EMP001) has submitted their goal sheet for your review. Please visit the Manager Approval Dashboard to review.'
-    }
-];
-
-function logAction(actor, action, details, oldVal = null, newVal = null) {
-    const timestamp = new Date().toISOString().replace('T', ' ').substring(0, 19);
-    auditLogs.unshift({
-        id: 'L_' + Math.floor(Math.random() * 1000000),
-        timestamp,
-        actor,
-        action,
-        details,
-        metadata: oldVal || newVal ? { oldVal: String(oldVal), newVal: String(newVal) } : null
-    });
+function getUser(id) { return users.find(u => u.id === id); }
+function userIsManagerOf(managerId, employeeId) {
+  const emp = getUser(employeeId);
+  return !!emp && emp.managerId === managerId;
 }
 
-function pushTeamsCard(recipient, title, details, deepLink, actorName) {
-    const timestamp = new Date().toISOString().replace('T', ' ').substring(0, 19);
-    notificationQueue.unshift({
-        id: 'T_' + Math.floor(Math.random() * 1000000),
-        type: 'Teams',
-        timestamp,
-        recipient,
-        title,
-        details,
-        deepLink,
-        actorName
-    });
-}
+// ----------------------------------------------------------------------------
+// In-memory data stores
+// ----------------------------------------------------------------------------
 
-function pushEmail(to, subject, body) {
-    const timestamp = new Date().toISOString().replace('T', ' ').substring(0, 19);
-    emailQueue.unshift({
-        id: 'E_' + Math.floor(Math.random() * 1000000),
-        timestamp,
-        to,
-        subject,
-        body
-    });
-}
+let goalSeq = 1;
+let auditSeq = 1;
+let notifSeq = 1;
+let escSeq = 1;
 
-app.post('/api/login', (req, res) => {
-    const { email, password } = req.body;
-    if (!email || !password) {
-        return res.status(400).json({ error: 'Missing credentials.' });
-    }
+/** goals: flat array, each goal belongs to a userId and rolls up into that user's sheet */
+let goals = [];
 
-    const matchedUser = employees.find(emp => emp.email === email && emp.password === password);
-    if (!matchedUser) {
-        return res.status(401).json({ error: 'Incorrect email address or verification password.' });
-    }
+/**
+ * sheets: one lifecycle record per employee per cycle.
+ * status: Draft | Submitted | Approved | Returned
+ */
+let sheets = {}; // userId -> sheet record
 
-    const userProfile = {
-        id: matchedUser.id,
-        name: matchedUser.name,
-        role: matchedUser.role,
-        department: matchedUser.department,
-        email: matchedUser.email,
-        managerId: matchedUser.managerId
+/** sharedGoals: KPI templates pushed by admin/manager to multiple recipients */
+let sharedGoals = []; // { id, title, description, uom, target, thrustArea, pushedBy, recipients:[userId], createdAt }
+
+let auditLog = [];
+let notificationsLog = [];
+let escalationsLog = [];
+let escalationFlags = new Set(); // dedupe key -> prevents duplicate escalation entries
+
+// ----------------------------------------------------------------------------
+// Helpers
+// ----------------------------------------------------------------------------
+
+function nowIso() { return new Date().toISOString(); }
+
+function initSheet(userId) {
+  if (!sheets[userId]) {
+    sheets[userId] = {
+      userId,
+      cycleId: CYCLE.id,
+      status: 'Draft',
+      createdAt: nowIso(),
+      updatedAt: nowIso(),
+      submittedAt: null,
+      approvedAt: null,
+      returnedAt: null,
+      feedback: null,
+      lastActionBy: null,
     };
+  }
+  return sheets[userId];
+}
 
-    logAction(`${userProfile.name} (${userProfile.role})`, 'User Logged In', 'User successfully authenticated session.');
-    res.json({ message: 'Authentication successful.', user: userProfile });
-});
+users.forEach(u => { if (u.role === 'employee') initSheet(u.id); });
 
-app.get('/api/employees', (req, res) => {
-    res.json(employees.map(emp => {
-        const { password, ...rest } = emp;
-        return rest;
-    }));
-});
+function logAudit(actorId, targetUserId, action, notes) {
+  const actor = getUser(actorId);
+  auditLog.push({
+    id: `A${auditSeq++}`,
+    timestamp: nowIso(),
+    actor: actor ? actor.name : actorId,
+    actorRole: actor ? actor.role : null,
+    targetUser: getUser(targetUserId) ? getUser(targetUserId).name : targetUserId,
+    targetUserId,
+    action,
+    notes: notes || '',
+  });
+}
 
-app.get('/api/goalsheet/:empId', (req, res) => {
-    const empId = req.params.empId;
-    if (!goalSheets[empId]) {
-        goalSheets[empId] = { status: 'DRAFT', goals: [], comments: {}, creationDate: new Date().toISOString().split('T')[0] };
-    }
-    res.json(goalSheets[empId]);
-});
+function pushNotification(channel, toUserId, subject, message, eventType) {
+  const to = getUser(toUserId);
+  notificationsLog.push({
+    id: `N${notifSeq++}`,
+    timestamp: nowIso(),
+    channel, // 'Email' | 'Teams'
+    to: to ? to.name : toUserId,
+    toUserId,
+    subject,
+    message,
+    eventType,
+  });
+}
 
-app.post('/api/ai/evaluate-goal', (req, res) => {
-    const { title, desc, target, uom } = req.body;
-    if (!title) {
-        return res.status(400).json({ error: 'Goal title required to evaluate.' });
-    }
+function notifyBoth(toUserId, subject, message, eventType) {
+  pushNotification('Email', toUserId, subject, message, eventType);
+  pushNotification('Teams', toUserId, subject, message, eventType);
+}
 
-    let score = 30; // base score
-    let feedback = [];
+function daysSince(dateStr) {
+  if (!dateStr) return 0;
+  const diffMs = Date.now() - new Date(dateStr).getTime();
+  return diffMs / (1000 * 60 * 60 * 24);
+}
 
-    // Specificity Check
-    const actionableVerbs = ['reduce', 'increase', 'improve', 'expand', 'minimize', 'launch', 'deliver', 'achieve', 'optimize', 'implement', 'automate'];
-    const lowerTitle = title.toLowerCase();
-    const hasVerb = actionableVerbs.some(v => lowerTitle.includes(v));
-    if (hasVerb) {
-        score += 20;
-        feedback.push("✓ Actionable verb detected in target scope.");
-    } else {
-        feedback.push("⚠ Needs an actionable starting verb (e.g. 'Automate', 'Deploy', 'Achieve').");
-    }
+function employeeGoals(userId) {
+  return goals.filter(g => g.userId === userId);
+}
 
-    // Measurability Check
-    const hasNumbers = /\d+/.test(title) || /\d+/.test(String(target));
-    if (hasNumbers && uom !== 'Zero-Based') {
-        score += 25;
-        feedback.push("✓ Measurable parameters/metrics cleanly integrated.");
-    } else if (uom === 'Zero-Based') {
-        score += 25;
-        feedback.push("✓ Safety / compliance incident-based goal.");
-    } else {
-        feedback.push("⚠ Lacks numeric metric scopes or values inside the title.");
-    }
+function sheetTotalWeight(userId) {
+  return employeeGoals(userId).reduce((sum, g) => sum + (Number(g.weightage) || 0), 0);
+}
 
-    // Achievable / Description Check
-    if (desc && desc.length > 15) {
-        score += 15;
-        feedback.push("✓ Implementation steps described inside description field.");
-    } else {
-        feedback.push("⚠ Description is too short; explain your action plan.");
-    }
+function goalIsStructurallyComplete(g) {
+  const hasCore = g.thrustArea && g.title && g.title.trim().length > 0 && g.uom && g.weightage != null;
+  const hasTarget = g.uom === 'zero' ? true : (g.target !== null && g.target !== undefined && g.target !== '');
+  return !!(hasCore && hasTarget);
+}
 
-    // Time-Bound Check
-    if (uom === 'Timeline' || /\d{4}/.test(String(target)) || lowerTitle.includes('by') || lowerTitle.includes('quarter') || lowerTitle.includes('q1') || lowerTitle.includes('q2') || lowerTitle.includes('q3') || lowerTitle.includes('q4')) {
-        score += 10;
-        feedback.push("✓ Clear timeline constraints established.");
-    } else {
-        feedback.push("⚠ Ensure timeline constraints are established in UoM or metrics description.");
-    }
+/**
+ * ---------------------------------------------------------------------------
+ * PRIORITY RANKING ENGINE
+ * ---------------------------------------------------------------------------
+ * Computes a transparent, permission-scoped priority score for any *pending*
+ * (Submitted) employee sheet, so a reviewer (manager or admin) can triage
+ * their queue by what genuinely needs attention first. The three factors are
+ * intentionally generic (time-in-queue, business-criticality-weighting,
+ * data-completeness) so this works for any domain of work items, not just
+ * a specific goal-setting theme.
+ */
+function computePriority(userId) {
+  const sheet = sheets[userId];
+  const sheetGoals = employeeGoals(userId);
+  const totalWeight = sheetGoals.reduce((s, g) => s + (Number(g.weightage) || 0), 0);
 
-    res.json({ score: Math.min(100, score), feedback });
-});
+  // Urgency (0-40): 10 pts per day waiting in the queue since submission, capped at 40
+  const daysWaiting = sheet && sheet.submittedAt ? daysSince(sheet.submittedAt) : 0;
+  const urgencyClamped = Math.max(0, Math.min(40, Math.round(daysWaiting * 10)));
 
-app.post('/api/goalsheet/:empId/goal', (req, res) => {
-    const empId = req.params.empId;
-    const { thrustArea, title, desc, uom, target, weightage } = req.body;
+  // Impact (0-35): weight concentrated in critical thrust areas, scaled to the 0-35 band
+  const criticalWeight = sheetGoals
+    .filter(g => CRITICAL_THRUST_AREAS.includes(g.thrustArea))
+    .reduce((s, g) => s + (Number(g.weightage) || 0), 0);
+  const impact = Math.min(35, Math.round(criticalWeight * 0.35));
 
-    const sheet = goalSheets[empId] || { status: 'DRAFT', goals: [], comments: {}, creationDate: new Date().toISOString().split('T')[0] };
+  // Readiness (0-25): full 25 only if weight totals exactly 100% AND every goal is structurally complete
+  const weightValid = totalWeight === TARGET_TOTAL_WEIGHT;
+  const completeCount = sheetGoals.filter(goalIsStructurallyComplete).length;
+  const completenessRatio = sheetGoals.length ? completeCount / sheetGoals.length : 0;
+  let readiness = Math.round(completenessRatio * 15); // structural completeness worth up to 15
+  readiness += weightValid ? 10 : Math.round((Math.min(totalWeight, 100) / 100) * 10); // weight validity worth up to 10
+  readiness = Math.max(0, Math.min(25, readiness));
 
-    if (sheet.status === 'APPROVED' || sheet.status === 'PENDING_APPROVAL') {
-        return res.status(403).json({ error: 'Goal sheet is locked and cannot be edited.' });
-    }
+  const total = Math.max(0, Math.min(100, urgencyClamped + impact + readiness));
 
-    if (sheet.goals.length >= 8) {
-        return res.status(400).json({ error: 'Corporate Rule Validation: Maximum of 8 goals allowed per employee.' });
-    }
+  let tier = 'Standard';
+  if (total >= PRIORITY_TIERS.CRITICAL.min) tier = 'Critical';
+  else if (total >= PRIORITY_TIERS.ELEVATED.min) tier = 'Elevated';
 
-    const parsedWeight = parseInt(weightage, 10);
-    if (isNaN(parsedWeight) || parsedWeight < 10) {
-        return res.status(400).json({ error: 'Corporate Rule Validation: Individual goals require a minimum of 10% weightage.' });
-    }
+  return {
+    urgency: urgencyClamped,
+    impact,
+    readiness,
+    total,
+    tier,
+    daysWaiting: Math.round(daysWaiting * 10) / 10,
+    criticalWeight,
+    weightValid,
+    totalWeight,
+    goalCount: sheetGoals.length,
+  };
+}
 
-    const currentWeightSum = sheet.goals.reduce((sum, g) => sum + g.weightage, 0);
-    if (currentWeightSum + parsedWeight > 100) {
-        return res.status(400).json({ error: `Corporate Rule Validation: Adding this goal (${parsedWeight}%) exceeds maximum 100% threshold limit.` });
-    }
+/** Builds the full, permission-aware priority queue.
+ *  viewerId determines scope: managers only see their own direct reports;
+ *  admins see every pending sheet across the org (with each item tagged by
+ *  its owning manager so the UI can group/filter without hardcoding a domain).
+ */
+function buildPriorityQueue(viewerId) {
+  const viewer = getUser(viewerId);
+  if (!viewer) return [];
+  const pendingUsers = users.filter(u => {
+    if (u.role !== 'employee') return false;
+    const sheet = sheets[u.id];
+    if (!sheet || sheet.status !== 'Submitted') return false;
+    if (viewer.role === 'admin') return true;
+    if (viewer.role === 'manager') return u.managerId === viewer.id;
+    return false;
+  });
 
-    const newGoal = {
-        id: 'G_' + Math.floor(Math.random() * 1000000),
-        thrustArea,
-        title,
-        desc: desc || '',
-        uom,
-        target: String(target),
-        actual: { Q1: '', Q2: '', Q3: '', Q4: '' },
-        weightage: parsedWeight,
-        status: { Q1: 'Not Started', Q2: 'Not Started', Q3: 'Not Started', Q4: 'Not Started' }
+  return pendingUsers.map(u => {
+    const priority = computePriority(u.id);
+    const sheet = sheets[u.id];
+    const owningManager = getUser(u.managerId);
+    return {
+      userId: u.id,
+      userName: u.name,
+      department: u.department,
+      managerId: u.managerId,
+      managerName: owningManager ? owningManager.name : null,
+      submittedAt: sheet.submittedAt,
+      goalCount: employeeGoals(u.id).length,
+      priority,
     };
+  }).sort((a, b) => b.priority.total - a.priority.total);
+}
 
-    sheet.goals.push(newGoal);
-    goalSheets[empId] = sheet;
+// ----------------------------------------------------------------------------
+// Escalation Engine (rule-based, evaluated on read so no timers are required)
+// ----------------------------------------------------------------------------
 
-    res.json({ message: 'Goal added successfully to draft.', sheet });
-});
+function runEscalationSweep() {
+  users.filter(u => u.role === 'employee').forEach(u => {
+    const sheet = sheets[u.id];
+    if (!sheet) return;
 
-app.delete('/api/goalsheet/:empId/goal/:goalId', (req, res) => {
-    const { empId, goalId } = req.params;
-    const sheet = goalSheets[empId];
-    if (!sheet) return res.status(404).json({ error: 'Goal sheet not found.' });
-
-    if (sheet.status === 'APPROVED' || sheet.status === 'PENDING_APPROVAL') {
-        return res.status(403).json({ error: 'Goal sheet is locked and cannot be edited.' });
-    }
-
-    sheet.goals = sheet.goals.filter(g => g.id !== goalId);
-    res.json({ message: 'Goal deleted successfully.', sheet });
-});
-
-app.post('/api/goalsheet/:empId/submit', (req, res) => {
-    const empId = req.params.empId;
-    const sheet = goalSheets[empId];
-    if (!sheet || sheet.goals.length === 0) {
-        return res.status(400).json({ error: 'Cannot submit an empty goal sheet.' });
-    }
-
-    const totalWeight = sheet.goals.reduce((sum, g) => sum + g.weightage, 0);
-    if (totalWeight !== 100) {
-        return res.status(400).json({ error: `Corporate Rule Validation: Total weightage sum must equal exactly 100% (Current sum: ${totalWeight}%).` });
-    }
-
-    sheet.status = 'PENDING_APPROVAL';
-    
-    const empName = employees.find(e => e.id === empId)?.name || empId;
-    const mgrId = employees.find(e => e.id === empId)?.managerId;
-    const mgrName = employees.find(e => e.id === mgrId)?.name || 'Manager';
-    const mgrEmail = employees.find(e => e.id === mgrId)?.email || 'manager@atomquest.co';
-
-    logAction(`${empName} (Employee)`, 'Submit Goal Sheet', 'Submitted goal sheet with 100% compliant weightages for L1 review.', 'DRAFT', 'PENDING_APPROVAL');
-    pushTeamsCard(`${mgrName} (Manager)`, 'Goal Sheet Pending Review', `${empName} (EMP) has locked and submitted their Goal Sheet. Enforced checks validated successfully.`, `#managerWorkspace?empId=${empId}`, empName);
-    pushEmail(mgrEmail, `GoalLedger Reminder: Subordinate Goal Sheet Pending Review`, `Hello ${mgrName},\n\nYour team member ${empName} has finalized and submitted their goals sheet for alignment sign-off. Please complete inline edits or approval validations as required.`);
-
-    res.json({ message: 'Goal sheet submitted to Manager.', sheet });
-});
-
-app.post('/api/goalsheet/:empId/review', (req, res) => {
-    const empId = req.params.empId;
-    const { managerId, action, goalsOverride } = req.body; 
-    const sheet = goalSheets[empId];
-
-    if (!sheet) return res.status(404).json({ error: 'Goal sheet not found.' });
-
-    let overrideLogDetails = [];
-    if (goalsOverride && Array.isArray(goalsOverride)) {
-        sheet.goals = sheet.goals.map(g => {
-            const override = goalsOverride.find(o => o.id === g.id);
-            if (override) {
-                if (g.weightage !== override.weightage || g.target !== override.target) {
-                    overrideLogDetails.push(`${g.title} (Weight: ${g.weightage}% ➜ ${override.weightage}%, Target: ${g.target} ➜ ${override.target})`);
-                }
-                return {
-                    ...g,
-                    target: String(override.target),
-                    weightage: parseInt(override.weightage, 10)
-                };
-            }
-            return g;
+    // Rule 1: Goal setup delay — sheet has sat in Draft too long without being submitted
+    if (sheet.status === 'Draft') {
+      const ageDays = daysSince(sheet.createdAt);
+      const key = `setup:${u.id}:${sheet.createdAt}`;
+      if (ageDays > escalationRules.goalSetupDelayDays && !escalationFlags.has(key)) {
+        escalationFlags.add(key);
+        escalationsLog.push({
+          id: `E${escSeq++}`,
+          timestamp: nowIso(),
+          type: 'Goal Setup Delay',
+          severity: 'Warning',
+          targetUserId: u.id,
+          targetUser: u.name,
+          message: `${u.name}'s goal sheet has been in Draft for ${Math.floor(ageDays)} day(s), exceeding the ${escalationRules.goalSetupDelayDays}-day setup SLA.`,
         });
+        notifyBoth(u.managerId, 'SLA Escalation: Goal Setup Delay', `${u.name} has not submitted their goal sheet within the setup SLA.`, 'escalation');
+      }
     }
 
-    if (action === 'APPROVED') {
-        const totalWeight = sheet.goals.reduce((sum, g) => sum + g.weightage, 0);
-        if (totalWeight !== 100) {
-            return res.status(400).json({ error: `Cannot Approve: Adjusted weightage values sum to ${totalWeight}%, but must equal exactly 100%.` });
+    // Rule 2: Manager approval timeout — sheet has waited too long as Submitted
+    if (sheet.status === 'Submitted') {
+      const ageDays = daysSince(sheet.submittedAt);
+      const key = `approval:${u.id}:${sheet.submittedAt}`;
+      if (ageDays > escalationRules.managerApprovalTimeoutDays && !escalationFlags.has(key)) {
+        escalationFlags.add(key);
+        escalationsLog.push({
+          id: `E${escSeq++}`,
+          timestamp: nowIso(),
+          type: 'Manager Approval Timeout',
+          severity: 'Critical',
+          targetUserId: u.id,
+          targetUser: u.name,
+          message: `${u.name}'s submission has waited ${Math.floor(ageDays)} day(s) for manager review, exceeding the ${escalationRules.managerApprovalTimeoutDays}-day approval SLA.`,
+        });
+        notifyBoth(u.managerId, 'SLA Escalation: Approval Timeout', `Review for ${u.name} is overdue.`, 'escalation');
+      }
+    }
+  });
+}
+
+// ----------------------------------------------------------------------------
+// Seed some illustrative goals so the app is populated on first load
+// ----------------------------------------------------------------------------
+
+function seedGoal(userId, thrustArea, title, description, uom, target, weightage, status) {
+  const g = {
+    id: `G${goalSeq++}`,
+    userId,
+    thrustArea,
+    title,
+    description,
+    uom,
+    target,
+    weightage,
+    status,
+    sharedGoalId: null,
+    achievements: {
+      Q1: { actual: null, opStatus: 'Not Started', score: null, managerComment: null },
+      Q2: { actual: null, opStatus: 'Not Started', score: null, managerComment: null },
+      Q3: { actual: null, opStatus: 'Not Started', score: null, managerComment: null },
+      Q4: { actual: null, opStatus: 'Not Started', score: null, managerComment: null },
+    },
+    createdAt: nowIso(),
+    updatedAt: nowIso(),
+  };
+  goals.push(g);
+  return g;
+}
+
+function backdate(obj, field, days) {
+  obj[field] = new Date(Date.now() - days * 24 * 60 * 60 * 1000).toISOString();
+}
+
+// Sam Rivera (u4) — fully submitted, high critical-area weight, waiting several days (should rank high)
+seedGoal('u4', 'Revenue Growth', 'Expand enterprise pipeline', 'Grow qualified enterprise pipeline in the western region.', 'min', 2000000, 40, 'Submitted');
+seedGoal('u4', 'Compliance & Risk', 'Zero contract compliance breaches', 'Maintain zero flagged compliance breaches in signed contracts.', 'zero', 0, 30, 'Submitted');
+seedGoal('u4', 'Customer Experience', 'Improve renewal NPS', 'Raise renewal-stage NPS score.', 'min', 65, 30, 'Submitted');
+initSheet('u4');
+sheets['u4'].status = 'Submitted';
+backdate(sheets['u4'], 'createdAt', 9);
+backdate(sheets['u4'], 'submittedAt', 6);
+sheets['u4'].updatedAt = nowIso();
+
+// Riley Chen (u5) — submitted, lower critical weight, more recent (should rank lower than Sam)
+seedGoal('u5', 'Customer Experience', 'Reduce onboarding time', 'Cut new-customer onboarding time.', 'max', 14, 40, 'Submitted');
+seedGoal('u5', 'People & Culture', 'Mentor two junior reps', 'Formal mentorship of two junior sales reps.', 'timeline', '2026-11-30', 30, 'Submitted');
+seedGoal('u5', 'Innovation & Technology', 'Adopt new CRM workflow', 'Fully migrate personal pipeline to the new CRM workflow.', 'timeline', '2026-09-30', 30, 'Submitted');
+initSheet('u5');
+sheets['u5'].status = 'Submitted';
+backdate(sheets['u5'], 'createdAt', 3);
+backdate(sheets['u5'], 'submittedAt', 1);
+sheets['u5'].updatedAt = nowIso();
+
+// Casey Morgan (u6) — still in Draft, incomplete weight, under a different manager
+seedGoal('u6', 'Innovation & Technology', 'Ship internal tooling v2', 'Ship the v2 internal developer tooling suite.', 'min', 100, 50, 'Draft');
+seedGoal('u6', 'Operational Excellence', 'Reduce build times', 'Cut CI build times org-wide.', 'max', 8, 20, 'Draft');
+initSheet('u6');
+backdate(sheets['u6'], 'createdAt', 2);
+
+// Seed one prior audit + notification entry so the ledger isn't empty
+logAudit('u2', 'u4', 'Sheet Submitted', 'Employee submitted goal sheet for manager review.');
+notifyBoth('u2', 'New Submission Awaiting Review', 'Sam Rivera submitted their goal sheet for review.', 'submission');
+logAudit('u2', 'u5', 'Sheet Submitted', 'Employee submitted goal sheet for manager review.');
+notifyBoth('u2', 'New Submission Awaiting Review', 'Riley Chen submitted their goal sheet for review.', 'submission');
+
+// ----------------------------------------------------------------------------
+// Serialization
+// ----------------------------------------------------------------------------
+
+function serializeGoal(g) {
+  return { ...g };
+}
+
+function serializeSheet(userId) {
+  const sheet = sheets[userId];
+  const sheetGoals = employeeGoals(userId).map(serializeGoal);
+  const totalWeight = sheetTotalWeight(userId);
+  return {
+    ...sheet,
+    goals: sheetGoals,
+    totalWeight,
+    weightValid: totalWeight === TARGET_TOTAL_WEIGHT,
+  };
+}
+
+// ----------------------------------------------------------------------------
+// Routes
+// ----------------------------------------------------------------------------
+
+app.get('/api/meta', (req, res) => {
+  res.json({
+    cycle: CYCLE,
+    quarters: QUARTERS,
+    thrustAreas: THRUST_AREAS,
+    criticalThrustAreas: CRITICAL_THRUST_AREAS,
+    uomTypes: UOM_TYPES,
+    users: users.map(u => ({ ...u })),
+    rules: {
+      minGoalWeight: MIN_GOAL_WEIGHT,
+      maxGoalsPerEmployee: MAX_GOALS_PER_EMPLOYEE,
+      targetTotalWeight: TARGET_TOTAL_WEIGHT,
+    },
+    escalationRules,
+    priorityTiers: PRIORITY_TIERS,
+  });
+});
+
+app.get('/api/data', (req, res) => {
+  runEscalationSweep();
+
+  const viewerId = req.query.viewerId;
+  const viewer = viewerId ? getUser(viewerId) : null;
+
+  const allSheets = {};
+  users.filter(u => u.role === 'employee').forEach(u => {
+    allSheets[u.id] = serializeSheet(u.id);
+  });
+
+  let priorityQueue = [];
+  if (viewer && (viewer.role === 'manager' || viewer.role === 'admin')) {
+    priorityQueue = buildPriorityQueue(viewer.id);
+  }
+
+  res.json({
+    sheets: allSheets,
+    priorityQueue,
+    sharedGoals,
+    auditLog: [...auditLog].reverse(),
+    notificationsLog: [...notificationsLog].reverse(),
+    escalationsLog: [...escalationsLog].reverse(),
+  });
+});
+
+// ---- Employee: goal sheet CRUD + submission ----------------------------------
+
+app.post('/api/goals/update-sheet', (req, res) => {
+  const { userId, action, goal, goalId } = req.body;
+  const user = getUser(userId);
+  if (!user) return res.status(404).json({ error: 'User not found.' });
+
+  const sheet = initSheet(userId);
+  if (sheet.status === 'Approved') {
+    return res.status(423).json({ error: 'This sheet is Approved and locked. Ask an admin to unlock it before editing.' });
+  }
+
+  if (action === 'add') {
+    const current = employeeGoals(userId);
+    if (current.length >= MAX_GOALS_PER_EMPLOYEE) {
+      return res.status(400).json({ error: `Maximum of ${MAX_GOALS_PER_EMPLOYEE} goals per employee reached.` });
+    }
+    if (!goal || !goal.thrustArea || !goal.title || !goal.uom || goal.weightage == null) {
+      return res.status(400).json({ error: 'Missing required goal fields.' });
+    }
+    if (Number(goal.weightage) < MIN_GOAL_WEIGHT) {
+      return res.status(400).json({ error: `Minimum weightage per goal is ${MIN_GOAL_WEIGHT}%.` });
+    }
+    const newGoal = seedGoal(userId, goal.thrustArea, goal.title, goal.description || '', goal.uom, goal.target, Number(goal.weightage), 'Draft');
+    sheet.status = 'Draft';
+    sheet.updatedAt = nowIso();
+    logAudit(userId, userId, 'Goal Added', `Added goal "${newGoal.title}" (${newGoal.weightage}%).`);
+    return res.json({ ok: true, sheet: serializeSheet(userId) });
+  }
+
+  if (action === 'edit') {
+    const g = goals.find(x => x.id === goalId && x.userId === userId);
+    if (!g) return res.status(404).json({ error: 'Goal not found.' });
+    if (g.sharedGoalId) {
+      // Recipients of shared/mandated KPIs may only adjust weightage
+      if (goal.weightage != null) {
+        if (Number(goal.weightage) < MIN_GOAL_WEIGHT) {
+          return res.status(400).json({ error: `Minimum weightage per goal is ${MIN_GOAL_WEIGHT}%.` });
         }
-    }
-
-    const oldStatus = sheet.status;
-    sheet.status = action;
-    
-    const emp = employees.find(e => e.id === empId);
-    const mgr = employees.find(e => e.id === managerId);
-    
-    logAction(
-        `${mgr.name} (Manager)`, 
-        `Manager Decision: ${action}`, 
-        `Marked goal sheet state for employee ${emp.name} as ${action}. Overrides logged: ${overrideLogDetails.join(', ') || 'None'}`,
-        oldStatus,
-        action
-    );
-    
-    pushEmail(emp.email, `GoalLedger Notification: Goal Sheet ${action}`, `Hello ${emp.name},\n\nYour L1 Manager (${mgr.name}) has processed your goal review sheets and set the state as ${action}. Please consult your dashboard console details.`);
-    
-    res.json({ message: `Goal sheet status updated to ${action}.`, sheet });
-});
-
-app.put('/api/goalsheet/:empId/quarterly-update', (req, res) => {
-    const empId = req.params.empId;
-    const { quarter, goalId, actualValue, statusState } = req.body;
-    const sheet = goalSheets[empId];
-
-    if (!sheet) return res.status(404).json({ error: 'Goal sheet not found.' });
-    if (sheet.status !== 'APPROVED') {
-        return res.status(403).json({ error: 'Cannot update progress. Goals are not approved and locked.' });
-    }
-
-    const targetGoal = sheet.goals.find(g => g.id === goalId);
-    if (!targetGoal) return res.status(404).json({ error: 'Goal metric not found.' });
-
-    const oldActual = targetGoal.actual[quarter];
-    const oldStatus = targetGoal.status[quarter];
-
-    targetGoal.actual[quarter] = String(actualValue);
-    targetGoal.status[quarter] = statusState;
-
-    const empName = employees.find(e => e.id === empId)?.name || empId;
-    logAction(
-        `${empName} (Employee)`, 
-        `Quarterly Progress Update: ${quarter}`, 
-        `Updated achievement actual metrics on "${targetGoal.title}" to ${actualValue} (${statusState}).`,
-        `Actual: ${oldActual}, Status: ${oldStatus}`,
-        `Actual: ${actualValue}, Status: ${statusState}`
-    );
-
-    res.json({ message: `Successfully updated ${quarter} actual achievement tracking.`, sheet });
-});
-
-app.post('/api/goalsheet/:empId/comment', (req, res) => {
-    const empId = req.params.empId;
-    const { quarter, author, text } = req.body;
-    const sheet = goalSheets[empId];
-
-    if (!sheet) return res.status(404).json({ error: 'Goal sheet not found.' });
-
-    sheet.comments[quarter] = text;
-    logAction(author, `Log Quarterly Feedback`, `Wrote review commentary feedback for ${empId} during ${quarter} cycle.`, 'NONE', text);
-    res.json({ message: 'Quarterly review comments registered.', sheet });
-});
-
-app.post('/api/admin/broadcast', (req, res) => {
-    const { actor, thrustArea, title, desc, uom, target, weightage } = req.body;
-
-    employees.forEach(emp => {
-        if (emp.role === 'Employee') {
-            const sheet = goalSheets[emp.id] || { status: 'DRAFT', goals: [], comments: {}, creationDate: new Date().toISOString().split('T')[0] };
-            
-            if (sheet.goals.length < 8) {
-                const completeSharedGoal = {
-                    id: 'SHARED_' + Math.floor(Math.random() * 1000000),
-                    thrustArea,
-                    title,
-                    desc,
-                    uom,
-                    target: String(target),
-                    actual: { Q1: '', Q2: '', Q3: '', Q4: '' },
-                    weightage: parseInt(weightage, 10),
-                    isShared: true,
-                    status: { Q1: 'Not Started', Q2: 'Not Started', Q3: 'Not Started', Q4: 'Not Started' }
-                };
-                sheet.goals.push(completeSharedGoal);
-                goalSheets[emp.id] = sheet;
-            }
+        g.weightage = Number(goal.weightage);
+      }
+    } else {
+      if (goal.thrustArea) g.thrustArea = goal.thrustArea;
+      if (goal.title) g.title = goal.title;
+      if (goal.description != null) g.description = goal.description;
+      if (goal.uom) g.uom = goal.uom;
+      if (goal.target != null) g.target = goal.target;
+      if (goal.weightage != null) {
+        if (Number(goal.weightage) < MIN_GOAL_WEIGHT) {
+          return res.status(400).json({ error: `Minimum weightage per goal is ${MIN_GOAL_WEIGHT}%.` });
         }
+        g.weightage = Number(goal.weightage);
+      }
+    }
+    g.updatedAt = nowIso();
+    sheet.updatedAt = nowIso();
+    logAudit(userId, userId, 'Goal Edited', `Edited goal "${g.title}".`);
+    return res.json({ ok: true, sheet: serializeSheet(userId) });
+  }
+
+  if (action === 'delete') {
+    const idx = goals.findIndex(x => x.id === goalId && x.userId === userId);
+    if (idx === -1) return res.status(404).json({ error: 'Goal not found.' });
+    const removed = goals[idx];
+    if (removed.sharedGoalId) {
+      return res.status(400).json({ error: 'Shared/mandated KPIs cannot be deleted by the recipient.' });
+    }
+    goals.splice(idx, 1);
+    sheet.updatedAt = nowIso();
+    logAudit(userId, userId, 'Goal Deleted', `Deleted goal "${removed.title}".`);
+    return res.json({ ok: true, sheet: serializeSheet(userId) });
+  }
+
+  if (action === 'submit') {
+    const current = employeeGoals(userId);
+    if (current.length === 0) {
+      return res.status(400).json({ error: 'Add at least one goal before submitting.' });
+    }
+    const totalWeight = sheetTotalWeight(userId);
+    if (totalWeight !== TARGET_TOTAL_WEIGHT) {
+      return res.status(400).json({ error: `Cumulative weight must equal exactly 100% before submission (currently ${totalWeight}%).` });
+    }
+    const under = current.find(g => Number(g.weightage) < MIN_GOAL_WEIGHT);
+    if (under) {
+      return res.status(400).json({ error: `Goal "${under.title}" is below the ${MIN_GOAL_WEIGHT}% minimum weightage.` });
+    }
+    current.forEach(g => { g.status = 'Submitted'; g.updatedAt = nowIso(); });
+    sheet.status = 'Submitted';
+    sheet.submittedAt = nowIso();
+    sheet.feedback = null;
+    sheet.updatedAt = nowIso();
+    sheet.lastActionBy = userId;
+    logAudit(userId, userId, 'Sheet Submitted', 'Employee submitted goal sheet for manager review.');
+    if (user.managerId) {
+      notifyBoth(user.managerId, 'New Submission Awaiting Review', `${user.name} submitted their goal sheet for review.`, 'submission');
+    }
+    return res.json({ ok: true, sheet: serializeSheet(userId) });
+  }
+
+  return res.status(400).json({ error: 'Unknown action.' });
+});
+
+// ---- Manager: priority queue actions ------------------------------------------
+
+function actorCanReview(actorId, employeeId) {
+  const actor = getUser(actorId);
+  if (!actor) return false;
+  if (actor.role === 'admin') return true;
+  if (actor.role === 'manager') return userIsManagerOf(actor.id, employeeId);
+  return false;
+}
+
+app.post('/api/manager/approve-sheet', (req, res) => {
+  const { actorId, employeeId } = req.body;
+  if (!actorCanReview(actorId, employeeId)) {
+    return res.status(403).json({ error: 'You do not have permission to review this sheet.' });
+  }
+  const sheet = sheets[employeeId];
+  if (!sheet || sheet.status !== 'Submitted') {
+    return res.status(400).json({ error: 'Only Submitted sheets can be approved.' });
+  }
+  const employee = getUser(employeeId);
+  const actor = getUser(actorId);
+  employeeGoals(employeeId).forEach(g => { g.status = 'Approved'; g.updatedAt = nowIso(); });
+  sheet.status = 'Approved';
+  sheet.approvedAt = nowIso();
+  sheet.feedback = null;
+  sheet.updatedAt = nowIso();
+  sheet.lastActionBy = actorId;
+  logAudit(actorId, employeeId, 'Sheet Approved', `${actor.name} approved and locked ${employee.name}'s goal sheet.`);
+  notifyBoth(employeeId, 'Goal Sheet Approved', `Your goal sheet was approved by ${actor.name}.`, 'approval');
+  res.json({ ok: true, sheet: serializeSheet(employeeId) });
+});
+
+app.post('/api/manager/return-sheet', (req, res) => {
+  const { actorId, employeeId, feedback } = req.body;
+  if (!actorCanReview(actorId, employeeId)) {
+    return res.status(403).json({ error: 'You do not have permission to review this sheet.' });
+  }
+  if (!feedback || !feedback.trim()) {
+    return res.status(400).json({ error: 'Feedback is required when returning a sheet for rework.' });
+  }
+  const sheet = sheets[employeeId];
+  if (!sheet || sheet.status !== 'Submitted') {
+    return res.status(400).json({ error: 'Only Submitted sheets can be returned.' });
+  }
+  const employee = getUser(employeeId);
+  const actor = getUser(actorId);
+  employeeGoals(employeeId).forEach(g => { g.status = 'Returned'; g.updatedAt = nowIso(); });
+  sheet.status = 'Returned';
+  sheet.returnedAt = nowIso();
+  sheet.feedback = feedback.trim();
+  sheet.updatedAt = nowIso();
+  sheet.lastActionBy = actorId;
+  logAudit(actorId, employeeId, 'Sheet Returned', `${actor.name} returned ${employee.name}'s sheet for rework: "${feedback.trim()}"`);
+  notifyBoth(employeeId, 'Goal Sheet Returned for Rework', `${actor.name} returned your sheet: "${feedback.trim()}"`, 'return');
+  res.json({ ok: true, sheet: serializeSheet(employeeId) });
+});
+
+// ---- Quarterly Check-ins -------------------------------------------------------
+
+function computeScore(uom, target, achievement) {
+  if (achievement === null || achievement === undefined || achievement === '') return null;
+  if (uom === 'min') {
+    const t = Number(target), a = Number(achievement);
+    if (!t) return 0;
+    return Math.min(100, Math.round((a / t) * 100));
+  }
+  if (uom === 'max') {
+    const t = Number(target), a = Number(achievement);
+    if (!a) return 0;
+    return Math.min(100, Math.round((t / a) * 100));
+  }
+  if (uom === 'timeline') {
+    if (!target || !achievement) return 0;
+    return new Date(achievement) <= new Date(target) ? 100 : 0;
+  }
+  if (uom === 'zero') {
+    return Number(achievement) === 0 ? 100 : 0;
+  }
+  return null;
+}
+
+app.post('/api/checkins/update-achievement', (req, res) => {
+  const { actorId, goalId, quarter, actual, opStatus } = req.body;
+  if (!QUARTERS.includes(quarter)) return res.status(400).json({ error: 'Invalid quarter.' });
+  const g = goals.find(x => x.id === goalId);
+  if (!g) return res.status(404).json({ error: 'Goal not found.' });
+  const actor = getUser(actorId);
+  const owner = getUser(g.userId);
+  const isOwner = actorId === g.userId;
+  const isAdmin = actor && actor.role === 'admin';
+  const isManagerOfOwner = actor && actor.role === 'manager' && userIsManagerOf(actor.id, g.userId);
+  if (!isOwner && !isAdmin && !isManagerOfOwner) {
+    return res.status(403).json({ error: 'You do not have permission to update this achievement.' });
+  }
+
+  const score = computeScore(g.uom, g.target, actual);
+  g.achievements[quarter].actual = actual;
+  g.achievements[quarter].opStatus = opStatus || g.achievements[quarter].opStatus;
+  g.achievements[quarter].score = score;
+  g.updatedAt = nowIso();
+
+  // Cross-tenant sync: if this goal originated from a shared/mandated KPI, propagate the
+  // achievement to every sibling goal spawned from the same sharedGoalId.
+  let syncedCount = 0;
+  if (g.sharedGoalId) {
+    goals.filter(x => x.sharedGoalId === g.sharedGoalId && x.id !== g.id).forEach(sib => {
+      sib.achievements[quarter].actual = actual;
+      sib.achievements[quarter].opStatus = opStatus || sib.achievements[quarter].opStatus;
+      sib.achievements[quarter].score = computeScore(sib.uom, sib.target, actual);
+      sib.updatedAt = nowIso();
+      syncedCount++;
     });
+  }
 
-    logAction(actor, 'Shared KPI Push', `Broadcasted global task target "${title}" directly to all active sheets.`, 'NONE', title);
-    res.json({ message: 'KPI broadcast completed successfully.' });
+  logAudit(actorId, g.userId, 'Achievement Updated', `${quarter} achievement for "${g.title}" set to ${actual} (score ${score}%).${syncedCount ? ` Synced to ${syncedCount} linked sheet(s).` : ''}`);
+  res.json({ ok: true, goal: serializeGoal(g), syncedCount });
 });
 
-app.post('/api/admin/unlock', (req, res) => {
-    const { actor, targetEmpId, reason } = req.body;
-    const sheet = goalSheets[targetEmpId];
-
-    if (!sheet) return res.status(404).json({ error: 'Goal sheet not found.' });
-
-    const oldStatus = sheet.status;
-    sheet.status = 'DRAFT';
-    logAction(actor, 'Exception Overrides Force Unlock', `Overrode lock on employee sheet ${targetEmpId}. HR Justification: "${reason}". Status reverted to DRAFT.`, oldStatus, 'DRAFT');
-    res.json({ message: 'Goal sheet successfully unlocked and reverted to DRAFT.', sheet });
+app.post('/api/checkins/add-comment', (req, res) => {
+  const { actorId, goalId, quarter, comment } = req.body;
+  if (!QUARTERS.includes(quarter)) return res.status(400).json({ error: 'Invalid quarter.' });
+  const g = goals.find(x => x.id === goalId);
+  if (!g) return res.status(404).json({ error: 'Goal not found.' });
+  const actor = getUser(actorId);
+  if (!actor || (actor.role !== 'manager' && actor.role !== 'admin') || (actor.role === 'manager' && !userIsManagerOf(actor.id, g.userId))) {
+    return res.status(403).json({ error: 'Only the employee\'s manager or an admin can add appraisal comments.' });
+  }
+  if (!comment || !comment.trim()) return res.status(400).json({ error: 'Comment cannot be empty.' });
+  g.achievements[quarter].managerComment = comment.trim();
+  g.updatedAt = nowIso();
+  logAudit(actorId, g.userId, 'Check-in Comment Added', `${quarter} appraisal comment added on "${g.title}": "${comment.trim()}"`);
+  res.json({ ok: true, goal: serializeGoal(g) });
 });
 
-app.put('/api/admin/update-hierarchy', (req, res) => {
-    const { employeeId, managerId } = req.body;
-    const employee = employees.find(e => e.id === employeeId);
-    if (!employee) return res.status(404).json({ error: 'Employee record not found.' });
-    
-    const oldMgrId = employee.managerId;
-    employee.managerId = managerId;
-    logAction('Sunita Deshmukh (Admin)', 'Modify Hierarchy', `Reassigned employee ${employee.name} (${employeeId}) reporting line directly to manager ${managerId}.`, oldMgrId, managerId);
-    res.json({ message: 'Hierarchy updated successfully.', employees: employees.map(({password, ...rest}) => rest) });
+// ---- Admin: overrides, shared goals, escalation config -------------------------
+
+app.post('/api/admin/unlock-sheet', (req, res) => {
+  const { actorId, employeeId, reason } = req.body;
+  const actor = getUser(actorId);
+  if (!actor || actor.role !== 'admin') return res.status(403).json({ error: 'Only an admin can unlock a sheet.' });
+  const sheet = sheets[employeeId];
+  if (!sheet) return res.status(404).json({ error: 'Sheet not found.' });
+  const employee = getUser(employeeId);
+  employeeGoals(employeeId).forEach(g => { g.status = 'Draft'; g.updatedAt = nowIso(); });
+  sheet.status = 'Draft';
+  sheet.approvedAt = null;
+  sheet.returnedAt = null;
+  sheet.feedback = reason ? `Admin override: ${reason}` : 'Admin override: unlocked for policy exception.';
+  sheet.updatedAt = nowIso();
+  sheet.lastActionBy = actorId;
+  logAudit(actorId, employeeId, 'Admin Unlock Override', `${actor.name} unlocked ${employee.name}'s Approved sheet back to Draft. Reason: ${reason || 'n/a'}`);
+  notifyBoth(employeeId, 'Goal Sheet Unlocked by Admin', `An administrator unlocked your goal sheet for edits.`, 'admin_unlock');
+  res.json({ ok: true, sheet: serializeSheet(employeeId) });
 });
 
-app.post('/api/admin/add-employee', (req, res) => {
-    const { name, email, role, department, managerId } = req.body;
-    if (!name || !email || !role || !department) {
-        return res.status(400).json({ error: 'Missing required parameters.' });
-    }
+app.post('/api/admin/push-shared-goal', (req, res) => {
+  const { actorId, thrustArea, title, description, uom, target, weightage, recipientIds } = req.body;
+  const actor = getUser(actorId);
+  if (!actor || (actor.role !== 'admin' && actor.role !== 'manager')) {
+    return res.status(403).json({ error: 'Only an admin or manager can push a shared KPI.' });
+  }
+  if (!thrustArea || !title || !uom || !recipientIds || !recipientIds.length) {
+    return res.status(400).json({ error: 'Missing required fields for shared KPI.' });
+  }
+  const scopedRecipients = actor.role === 'manager'
+    ? recipientIds.filter(id => userIsManagerOf(actor.id, id))
+    : recipientIds;
+  if (!scopedRecipients.length) {
+    return res.status(400).json({ error: 'No valid recipients in scope for this actor.' });
+  }
 
-    if (employees.some(emp => emp.email.toLowerCase() === email.toLowerCase())) {
-        return res.status(400).json({ error: 'An employee with this email already exists.' });
-    }
+  const sharedId = `SG${sharedGoals.length + 1}`;
+  sharedGoals.push({
+    id: sharedId,
+    title, description: description || '', thrustArea, uom, target,
+    pushedBy: actorId,
+    pushedByName: actor.name,
+    recipients: scopedRecipients,
+    createdAt: nowIso(),
+  });
 
-    const newId = 'EMP' + String(employees.length + 1).padStart(3, '0');
-    const newEmployee = {
-        id: newId,
-        name,
-        role: role || 'Employee',
-        department,
-        email: email.toLowerCase(),
-        password: 'password123',
-        managerId: managerId || null
-    };
+  scopedRecipients.forEach(rid => {
+    const sheet = initSheet(rid);
+    if (sheet.status === 'Approved') return; // do not silently inject into locked sheets
+    const defaultWeight = Math.max(MIN_GOAL_WEIGHT, Number(weightage) || MIN_GOAL_WEIGHT);
+    const g = seedGoal(rid, thrustArea, title, description || '', uom, target, defaultWeight, sheet.status);
+    g.sharedGoalId = sharedId;
+    logAudit(actorId, rid, 'Shared KPI Pushed', `${actor.name} pushed mandated KPI "${title}" to ${getUser(rid).name}.`);
+    notifyBoth(rid, 'New Corporate KPI Assigned', `A new shared KPI "${title}" was assigned to your goal sheet.`, 'shared_kpi');
+  });
 
-    employees.push(newEmployee);
-
-    goalSheets[newId] = {
-        status: 'DRAFT',
-        goals: [],
-        comments: { Q1: '', Q2: '', Q3: '', Q4: '' },
-        creationDate: new Date().toISOString().split('T')[0]
-    };
-
-    logAction('System', 'Add Employee Profile', `Registered new profile node: ${name} (${newId}) reporting to ${managerId || 'Direct-Report'}`);
-    res.json({ message: 'Employee successfully registered.', employees: employees.map(({password, ...rest}) => rest) });
+  res.json({ ok: true, sharedGoal: sharedGoals[sharedGoals.length - 1] });
 });
 
-app.post('/api/admin/trigger-escalations', (req, res) => {
-    let triggeredCount = 0;
-    const limit = escalationRules.submissionDays; 
-    
-    employees.forEach(emp => {
-        if (emp.role === 'Employee') {
-            const sheet = goalSheets[emp.id];
-            
-            if (!sheet || sheet.goals.length === 0 || sheet.status === 'DRAFT') {
-                const alreadyEscalated = escalations.find(e => e.employeeId === emp.id && e.status === 'ACTIVE');
-                if (!alreadyEscalated) {
-                    const id = 'ESC_' + Math.floor(Math.random() * 1000000);
-                    const timestamp = new Date().toISOString().replace('T', ' ').substring(0, 19);
-                    escalations.unshift({
-                        id,
-                        employeeId: emp.id,
-                        employeeName: emp.name,
-                        type: `Goal Setting Phase outstanding (>${limit} days)`,
-                        level: 'Level 1 Escalation',
-                        status: 'ACTIVE',
-                        timestamp
-                    });
-                    
-                    const mgr = employees.find(e => e.id === emp.managerId);
-                    pushTeamsCard('HR Department', 'Rule Violation Escalation Triggered', `Rule Engine Warning: ${emp.name} (EMP) goal configuration timeline is delayed. Triggered L1 Escalation protocol.`, '#adminWorkspace', emp.name);
-                    pushEmail(emp.email, 'ACTION REQUIRED: GoalLedger Target Setting Escalation Notification', `Dear ${emp.name},\n\nOur compliance engines detected that your active cycle targets have not been submitted within regulatory boundaries. Escalation Level 1 has been issued to HR.`);
-                    triggeredCount++;
-                }
-            }
-        }
-    });
-    
-    res.json({ message: `Evaluation complete. Triggered ${triggeredCount} active escalation protocols.`, escalations });
+app.post('/api/admin/config-escalations', (req, res) => {
+  const { actorId, goalSetupDelayDays, managerApprovalTimeoutDays } = req.body;
+  const actor = getUser(actorId);
+  if (!actor || actor.role !== 'admin') return res.status(403).json({ error: 'Only an admin can configure escalation rules.' });
+  if (goalSetupDelayDays != null) escalationRules.goalSetupDelayDays = Number(goalSetupDelayDays);
+  if (managerApprovalTimeoutDays != null) escalationRules.managerApprovalTimeoutDays = Number(managerApprovalTimeoutDays);
+  logAudit(actorId, actorId, 'Escalation Rules Updated', `Setup delay SLA: ${escalationRules.goalSetupDelayDays}d, Approval timeout SLA: ${escalationRules.managerApprovalTimeoutDays}d.`);
+  res.json({ ok: true, escalationRules });
 });
 
-app.put('/api/admin/escalation-rules', (req, res) => {
-    const { submissionDays, approvalDays, checkInDays } = req.body;
-    escalationRules.submissionDays = parseInt(submissionDays, 10) || escalationRules.submissionDays;
-    escalationRules.approvalDays = parseInt(approvalDays, 10) || escalationRules.approvalDays;
-    escalationRules.checkInDays = parseInt(checkInDays, 10) || escalationRules.checkInDays;
-    
-    logAction('Sunita Deshmukh (Admin)', 'Configure Rules', `Updated escalation delay limits. Submission threshold set to ${escalationRules.submissionDays} days.`);
-    res.json({ message: 'Escalation parameters configuration applied successfully.', escalationRules });
-});
-
-app.get('/api/admin/audit-logs', (req, res) => {
-    res.json(auditLogs);
-});
-
-app.get('/api/admin/escalations', (req, res) => {
-    res.json(escalations);
-});
-
-app.get('/api/admin/escalation-rules', (req, res) => {
-    res.json(escalationRules);
-});
-
-app.get('/api/admin/notifications', (req, res) => {
-    res.json(notificationQueue);
-});
-
-app.get('/api/admin/emails', (req, res) => {
-    res.json(emailQueue);
-});
-
-app.get('/api/analytics/stats', (req, res) => {
-    let totalEmployees = 0;
-    let pendings = 0;
-    let approved = 0;
-    let reworks = 0;
-    let drafts = 0;
-
-    employees.forEach(emp => {
-        if (emp.role === 'Employee') {
-            totalEmployees++;
-            const sheet = goalSheets[emp.id];
-            if (sheet) {
-                if (sheet.status === 'PENDING_APPROVAL') pendings++;
-                else if (sheet.status === 'APPROVED') approved++;
-                else if (sheet.status === 'REWORK') reworks++;
-                else drafts++;
-            } else {
-                drafts++;
-            }
-        }
-    });
-
-    const percentage = totalEmployees > 0 ? Math.round((approved / totalEmployees) * 100) : 0;
-    res.json({ totalEmployees, pendings, approved, reworks, drafts, percentage });
-});
-
-app.use((req, res) => {
-    res.sendFile(path.join(__dirname, 'public', 'index.html'));
-});
+// ----------------------------------------------------------------------------
 
 app.listen(PORT, () => {
-    console.log(`=======================================================`);
-    console.log(` GOALLEDGER Performance Portal Backend running on Port ${PORT}`);
-    console.log(` Local host URL ready: http://localhost:${PORT}`);
-    console.log(`=======================================================`);
+  console.log(`GoalLedger API listening on http://localhost:${PORT}`);
 });
