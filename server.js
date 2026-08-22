@@ -752,6 +752,10 @@ app.post('/api/admin/config-escalations', (req, res) => {
   res.json({ ok: true, escalationRules });
 });
 
+app.get('/', (req, res) => {
+    res.send('Server is running successfully!'); 
+});
+
 // ----------------------------------------------------------------------------
 
 app.listen(PORT, () => {
