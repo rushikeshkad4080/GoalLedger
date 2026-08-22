@@ -448,6 +448,9 @@ app.get('/api/data', (req, res) => {
 
 // ---- Employee: goal sheet CRUD + submission ----------------------------------
 
+app.use(express.static('public'));
+
+
 app.post('/api/goals/update-sheet', (req, res) => {
   const { userId, action, goal, goalId } = req.body;
   const user = getUser(userId);
@@ -752,8 +755,10 @@ app.post('/api/admin/config-escalations', (req, res) => {
   res.json({ ok: true, escalationRules });
 });
 
+const path = require('path');
+
 app.get('/', (req, res) => {
-    res.send('Server is running successfully!'); 
+    res.sendFile(path.join(__dirname, 'public', 'index.html'));
 });
 
 // ----------------------------------------------------------------------------
